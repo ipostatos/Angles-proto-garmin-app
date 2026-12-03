@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import crypto from 'node:crypto';
-import { handleWatch, toWatchCatalog, watchTokenHash, MAX_PENDING_PAIRS, MAX_UNKNOWN_TOKENS } from './watch.js';
+import { handleWatch, toWatchCatalog, watchSetting, watchTokenHash, MAX_PENDING_PAIRS, MAX_UNKNOWN_TOKENS } from './watch.js';
+import { sawSetting } from '../src/core/index.ts';
 import { fakeAdmin } from './_lib/fakeAdmin.js';
 import { ACCESS_COOKIE, signAccess } from './_lib/access.js';
 
@@ -147,11 +148,20 @@ beforeEach(() => {
 });
 
 describe('catalog for the watch', () => {
-    it('compacts the catalog without images, sorted by name', () => {
+    it('compacts the catalog without images, sorted by name; STEFAN as blade tilt (90 - edge)', () => {
+        // since 2026-12-03 the watch gets saw settings: STEFAN edge 32 -> 58, 15 -> 75
         expect(toWatchCatalog(data)).toEqual([
-            ['Amon', [24.7, 39.8], [32]],
-            ['Base 15', [], [15]],
+            ['Amon', [24.7, 39.8], [58]],
+            ['Base 15', [], [75]],
         ]);
+    });
+
+    it('watchSetting mirrors sawSetting from Angles Core', () => {
+        for (let v = 0; v <= 90; v += 0.05) {
+            for (const saw of ['main', 'stefan']) {
+                expect(watchSetting(saw, v)).toBe(sawSetting({ saw, value: v }));
+            }
+        }
     });
 
     it('hashes only well-formed bearer tokens', () => {

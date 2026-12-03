@@ -11,7 +11,8 @@
     "test:coverage": "vitest run --coverage",
     "lint": "eslint src --report-unused-disable-directives --max-warnings 0",
     "audit": "npm audit --audit-level=high",
-    "db:setup": "node scripts/db-setup.mjs"
+    "db:setup": "node scripts/db-setup.mjs",
+    "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.1.0",
@@ -25,13 +26,19 @@
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.2",
     "@vitejs/plugin-react": "^6.0.2",
-    "@vitest/coverage-v8": "^4.1.7",
+    "@vitest/coverage-v8": "~4.1.12",
     "eslint": "^10.4.1",
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.2",
     "globals": "^17.6.0",
     "jsdom": "^29.1.1",
+    "typescript": "^7.0.2",
     "vite": "^8.3.5",
-    "vitest": "^4.1.7"
+    "vitest": "~4.1.12"
+  },
+  "overrides": {
+    "@vercel/cli-config": {
+      "zod": "^4.6.6"
+    }
   }
 }

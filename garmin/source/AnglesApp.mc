@@ -9,7 +9,7 @@ import Toybox.WatchUi;
 // The watch is identified by a random token the server issues with the
 // 6-digit pairing code (POST ?a=pair); an admin pairs it to a station.
 const CATALOG_URL = "https://avacut.vercel.app/api/watch";
-const APP_VERSION = "1.2";
+const APP_VERSION = "1.3";
 
 // The hold menu currently on screen (null while angles are shown).
 var gHoldsView as HoldsView or Null = null;

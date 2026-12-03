@@ -60,7 +60,7 @@ behavior moved and the PR is wrong):
 ## v2.0 — access, stations, storage (done)
 
 - **Access control** — the catalog is no longer public: operators use a
-  workshop code (30-day device cookie, code change signs everyone out), admins
+  workshop code (device stays unlocked until the code changes), admins
   their own password. **First run** creates the admin and the code; an
   onboarding guide helps fill an empty catalog. Admins change their password
   in SETTINGS (D4 / Identity).

@@ -24,7 +24,7 @@ Backend functions in `/api` talk to Neon Postgres. Browser code never receives
 | A1 | Product/angle catalog and images | Medium business data (the company's know-how) | Neon `app_state.data`, private Vercel Blob `img/*` |
 | A2 | User password hashes/salts | Medium credential material | Neon `users` |
 | A3 | Session token | Medium | httpOnly `angles_session` cookie |
-| A3b | Workshop access token | Medium (read access) | httpOnly `angles_access` cookie, 30 days, key derived from `SESSION_SECRET`, bound to the code version |
+| A3b | Workshop access token | Medium (read access) | httpOnly `angles_access` cookie, up to 400 days (browser limit), ended by a code change, key derived from `SESSION_SECRET`, bound to the code version |
 | A3c | Workshop code hash | Medium | Neon `settings` (scrypt) |
 | A3d | Watch tokens | Medium (read access) | Server-issued; on the watch; SHA-256 in Neon `watch_devices` |
 | A4 | Change history | Low-Medium accountability data | Neon `change_log` |

@@ -5,7 +5,8 @@ import { AdminImages } from '../features/admin/AdminImages.jsx';
 import { MergeConflictDialog } from '../features/admin/MergeConflictDialog.jsx';
 import { mergeCatalogs } from '../domain/merge.js';
 import toast from 'react-hot-toast';
-import { clamp, toAngleLabel } from '../domain/angles.js';
+import { toAngleLabel } from '../domain/angles.js';
+import { MAX_ANGLE, MIN_ANGLE, parseAngleInput } from '../core/index.ts';
 import { getSortedHoldNames, generateHoldId, migrateAndSanitize } from '../domain/migration.js';
 import { loadState, saveState, MAX_DB_SIZE_KB, serializedSizeKB } from '../storage/db.js';
 import { pushBackup } from '../storage/backups.js';
@@ -80,17 +81,18 @@ export function AdminAngleRow({ angle, onUpdate, onRemove, onUpload, onRemoveIma
 
     const commit = () => {
         const raw = String(draft).trim();
-        if (!raw) {
-            setDraft(String(angle.value ?? 0));
+        const parsed = parseAngleInput(raw);
+        if (parsed.ok) {
+            onUpdate({ value: parsed.value });
+            setDraft(String(parsed.value));
             return;
         }
-        const v = Number(raw.replace(",", "."));
-        if (Number.isFinite(v)) {
-            const vv = clamp(v, 0, 90);
-            onUpdate({ value: vv });
-            setDraft(String(vv));
-        } else {
-            setDraft(String(angle.value ?? 0));
+        // Not saved: keep the old value and say why (no silent clamping).
+        setDraft(String(angle.value ?? 0));
+        if (parsed.reason === 'out_of_range') {
+            toast.error(`${raw}° is not saved: an angle must be from ${MIN_ANGLE}° to ${MAX_ANGLE}°. Kept ${toAngleLabel(angle.value)}.`, { id: `angle-${angle.id}`, duration: 6000 });
+        } else if (parsed.reason === 'not_a_number') {
+            toast.error(`"${raw}" is not a number. Type an angle like 62 or 62.5. Kept ${toAngleLabel(angle.value)}.`, { id: `angle-${angle.id}`, duration: 6000 });
         }
     };
 
@@ -589,7 +591,7 @@ export function AdminPage({ data, setData, serverRevision, onCatalogSaved, initi
             <style>{`
         @media (max-width: 1200px) {
           .admin-grid-container {
-            grid-template-columns: 200px 1fr 1fr !important;
+            grid-template-columns: 270px 1fr 1fr !important;
             grid-template-rows: auto auto !important;
           }
           .admin-grid-container > :nth-child(1) {
@@ -744,7 +746,7 @@ export function AdminPage({ data, setData, serverRevision, onCatalogSaved, initi
           }
           .admin-grid-container {
             display: grid !important;
-            grid-template-columns: minmax(180px, 220px) minmax(220px, 260px) minmax(220px, 1fr) minmax(220px, 1fr) !important;
+            grid-template-columns: minmax(250px, 290px) minmax(220px, 260px) minmax(220px, 1fr) minmax(220px, 1fr) !important;
             grid-template-rows: 1fr !important;
             width: 100% !important;
             max-width: 1500px !important;
@@ -760,7 +762,7 @@ export function AdminPage({ data, setData, serverRevision, onCatalogSaved, initi
           }
           /* History view: holds panel + history fill the full width (2 columns). */
           .admin-grid-container.history-mode {
-            grid-template-columns: minmax(180px, 220px) minmax(0, 1fr) !important;
+            grid-template-columns: minmax(250px, 290px) minmax(0, 1fr) !important;
           }
           .admin-grid-container.history-mode > :nth-child(2) {
             grid-column: 2 !important;
@@ -863,14 +865,14 @@ export function AdminPage({ data, setData, serverRevision, onCatalogSaved, initi
                             <div className="adminFooterDivider" style={{ borderTop: `1px solid ${theme.colors.borderLight}`, marginTop: 16, paddingTop: 16, display: "flex", gap: 8 }}>
                                 <button
                                     type="button"
-                                    style={{ ...styles.btnGhost, flex: 1, minWidth: 0, padding: "0 4px", fontSize: 11, fontWeight: adminView === "catalog" ? 700 : 400 }}
+                                    style={{ ...styles.btnGhost, flex: 1, minWidth: 0, padding: "0 6px", fontWeight: adminView === "catalog" ? 700 : 400 }}
                                     onClick={() => setAdminView("catalog")}
                                 >
                                     CATALOG
                                 </button>
                                 <button
                                     type="button"
-                                    style={{ ...styles.btnGhost, flex: 1, minWidth: 0, padding: "0 4px", fontSize: 11, fontWeight: adminView === "history" ? 700 : 400 }}
+                                    style={{ ...styles.btnGhost, flex: 1, minWidth: 0, padding: "0 6px", fontWeight: adminView === "history" ? 700 : 400 }}
                                     onClick={() => {
                                         setAdminView("history");
                                         onHistoryViewed?.();
@@ -881,7 +883,7 @@ export function AdminPage({ data, setData, serverRevision, onCatalogSaved, initi
                                 </button>
                                 <button
                                     type="button"
-                                    style={{ ...styles.btnGhost, flex: 1, minWidth: 0, padding: "0 4px", fontSize: 11, fontWeight: adminView === "settings" ? 700 : 400 }}
+                                    style={{ ...styles.btnGhost, flex: 1, minWidth: 0, padding: "0 6px", fontWeight: adminView === "settings" ? 700 : 400 }}
                                     onClick={() => setAdminView("settings")}
                                 >
                                     SETTINGS

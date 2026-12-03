@@ -16,6 +16,7 @@ import { AngleTableCard } from './features/operator/AngleTableCard.jsx';
 import { DrawingViewerCard } from './features/operator/DrawingViewerCard.jsx';
 import { PrintTableSection, PRINT_MAX_COLUMNS_ALL, PRINT_MAX_COLUMNS_SINGLE } from './components/PrintSheet.jsx';
 import { WorkModeOverlay } from './components/WorkModeOverlay.jsx';
+import { DEFAULT_SORT, sortCutRows } from './core/index.ts';
 import { AccessGate } from './features/access/AccessGate.jsx';
 import { OnboardingModal } from './features/access/OnboardingModal.jsx';
 import { AdminPage, formatLastModified } from './components/AdminPage.jsx';
@@ -71,8 +72,8 @@ export default function App() {
     // Print mode: 'all' | 'main' | 'stefan'
     const [printMode, setPrintMode] = useState("all");
 
-    const [mainSort, setMainSort] = useState("desc");
-    const [stefanSort, setStefanSort] = useState("asc");
+    const [mainSort, setMainSort] = useState(DEFAULT_SORT.main);
+    const [stefanSort, setStefanSort] = useState(DEFAULT_SORT.stefan);
 
     const [holdSearch, setHoldSearch] = useState("");
     const searchRef = useRef(null);
@@ -325,21 +326,10 @@ export default function App() {
                 };
             });
 
-        let main = all.filter((a) => a.saw === "main");
-        if (mainSort === "asc") {
-            main = main.slice().sort((x, y) => Number(x.value) - Number(y.value) || x.hold.localeCompare(y.hold));
-        } else {
-            main = main.slice().sort((x, y) => Number(y.value) - Number(x.value) || x.hold.localeCompare(y.hold));
-        }
-
-        let stefan = all.filter((a) => a.saw === "stefan");
-        if (stefanSort === "asc") {
-            stefan = stefan.slice().sort((x, y) => Number(x.value) - Number(y.value) || x.hold.localeCompare(y.hold));
-        } else {
-            stefan = stefan.slice().sort((x, y) => Number(y.value) - Number(x.value) || x.hold.localeCompare(y.hold));
-        }
-
-        return { main, stefan };
+        return {
+            main: sortCutRows(all, "main", mainSort),
+            stefan: sortCutRows(all, "stefan", stefanSort),
+        };
     }, [data.angles, data.holds, selectedHolds, mainSort, stefanSort]);
 
     // The active row, resolved from the *visible* aggregated rows so it always

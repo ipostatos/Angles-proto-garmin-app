@@ -225,7 +225,7 @@ export const getStyles = (theme) => ({
     },
     adminGrid: {
         display: "grid",
-        gridTemplateColumns: "220px 260px 1fr 1fr",
+        gridTemplateColumns: "290px 260px 1fr 1fr",
         gap: "clamp(12px, 2vw, 20px)",
         alignItems: "stretch",
         height: "calc(100vh - clamp(24px, 6vw, 48px))",
