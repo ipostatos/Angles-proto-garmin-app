@@ -1,5 +1,5 @@
 import React from 'react';
-import { toAngleLabel } from '../domain/angles.js';
+import { formatSetting } from '../core/index.ts';
 
 export function AngleTable({ rows, onPick, styles, activeId }) {
     return (
@@ -14,7 +14,7 @@ export function AngleTable({ rows, onPick, styles, activeId }) {
                         className="print-table-row"
                         aria-current={isActive ? "true" : undefined}
                     >
-                        <span style={styles.angleCell}>{toAngleLabel(r.value)}</span>
+                        <span style={styles.angleCell}>{formatSetting(r)}</span>
                         <span style={styles.nameCell}>{r.hold}</span>
                     </button>
                 );

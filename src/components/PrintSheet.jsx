@@ -1,5 +1,5 @@
 import React from 'react';
-import { toAngleLabel } from '../domain/angles.js';
+import { formatSetting } from '../core/index.ts';
 
 // A4 portrait: ~46 rows per column keeps each column on one page
 export const PRINT_ROWS_PER_COLUMN = 46;
@@ -28,7 +28,7 @@ export function buildPrintColumnGroups(rows, rowsPerColumn, maxColumnsPerRow) {
 export function PrintAngleRow({ row }) {
     return (
         <div className="print-table-row">
-            <span className="print-angle">{toAngleLabel(row.value)}</span>
+            <span className="print-angle">{formatSetting(row)}</span>
             <span className="print-hold">{row.hold}</span>
         </div>
     );

@@ -31,12 +31,17 @@ the blade:
 3. So the whole range of steep edges is reached with the same 0–45° tilt the
    saw already has, with no special blade or extra machine.
 
-The STEFAN column in the app lists the angles for this upright set-up, sorted
-so that one set-up is finished before the next one starts.
+**What the app shows.** The catalog stores the **edge angle** from the
+drawing (for STEFAN: above 45°). For STEFAN the operator screens (tables,
+work mode, print) and the watch show the **blade tilt** to set on the saw,
+`90° − edge`: a 62° edge is shown as **28°**. Only the tilt is shown. The
+admin page keeps showing and editing the edge angle. (Workshop decision,
+2026-12-03.)
 
 ## Why the order matters
 
-Within a saw the list runs **from the highest angle to the lowest**. The blade
+Within a saw the list runs **from the highest blade tilt to the lowest**
+(for STEFAN that is from the lowest edge angle to the highest). The blade
 tilt then moves in one direction through the job instead of jumping back and
 forth, and every panel that needs the current angle is cut before the tilt
 changes again.

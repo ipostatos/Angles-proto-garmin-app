@@ -77,7 +77,7 @@ The web app is used daily on the workshop floor.
 <tr>
 <td width="50%" valign="top">
 
-<img src="docs/assets/icons/lock.svg" width="20" alt=""> **Protected catalog** — operators open it with a workshop code (30 days per device), admins with their own password. A new code signs every device out.
+<img src="docs/assets/icons/lock.svg" width="20" alt=""> **Protected catalog** — operators open it with a workshop code once per device, admins with their own password. A new code signs every device out.
 
 </td>
 <td width="50%" valign="top">

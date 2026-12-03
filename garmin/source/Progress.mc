@@ -37,10 +37,17 @@ class Progress {
             }
             list[j + 1] = cur;
         }
+        // Each angle gets its own "done" key, also when one hold has the same
+        // angle twice (two panels, two cuts). The first one keeps the old key,
+        // so marks saved by version 1.2 survive the update; repeats get #2, #3.
+        var seen = {};
         for (var k = 0; k < list.size(); k++) {
             var v = list[k][0] as Float;
             var hold = list[k][1] as String;
-            entries.add([saw, v, hold, saw + "|" + hold + "|" + v.format("%.1f")]);
+            var key = saw + "|" + hold + "|" + v.format("%.1f");
+            var n = seen.hasKey(key) ? (seen[key] as Number) + 1 : 1;
+            seen[key] = n;
+            entries.add([saw, v, hold, n == 1 ? key : key + "#" + n]);
         }
     }
 

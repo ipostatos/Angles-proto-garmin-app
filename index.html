@@ -2,7 +2,22 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
+    <!--
+      No automatic zoom on phones, on every page:
+      - maximum-scale=1: iOS no longer zooms in when an input gets focus
+        (pinch zoom still works on iOS);
+      - touch-action: manipulation: no double-tap zoom, so quick taps on the
+        work-mode rows (plain divs, not buttons) do not leave the page zoomed
+        after leaving work mode;
+      - text-size-adjust: no font inflation when the phone is turned.
+    -->
+    <style>
+      html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+      /* touch-action is not inherited into scrolling boxes (the work-mode
+         list is one), so it is set on every element. Pan and pinch stay. */
+      *, *::before, *::after { touch-action: manipulation; }
+    </style>
 
     <!-- PWA / iOS home-screen metadata -->
     <meta name="theme-color" content="#f5f7fa" />

@@ -35,12 +35,28 @@ export const MAX_UNKNOWN_TOKENS = 30; // per network per 15 min
 export const PAIRING_WINDOW_MS = 10 * 60 * 1000;
 const MAX_NAME = 40;
 
+/**
+ * Saw setting the operator dials in: MAIN = stored edge angle, STEFAN =
+ * 90 - edge (panel upright). Mirror of sawSetting in src/core/setting.ts;
+ * kept as plain JS here so the serverless function does not depend on a
+ * TypeScript build. api/watch.test.js checks both give the same numbers.
+ */
+export function watchSetting(saw, value) {
+    const v = Number(value);
+    return saw === 'stefan' ? 90 - v : v;
+}
+
+/**
+ * Compact catalog for the watch. Values are SAW SETTINGS (blade tilt), so
+ * every watch version shows the tilt and its high-to-low order is the tilt
+ * order (workshop decision 2026-12-03).
+ */
 export function toWatchCatalog(data) {
     const holds = Array.isArray(data?.holds) ? data.holds : [];
     const angles = Array.isArray(data?.angles) ? data.angles : [];
     const pick = (id, saw) => angles
         .filter(a => a.holdId === id && a.saw === saw)
-        .map(a => Number(a.value))
+        .map(a => watchSetting(saw, a.value))
         .sort((x, y) => x - y);
     return holds
         .map(h => [h.name, pick(h.id, 'main'), pick(h.id, 'stefan')])

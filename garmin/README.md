@@ -2,7 +2,7 @@
 
 <img src="docs/screenshots/icon.png" width="72" align="right" alt="Angles launcher icon: a saw blade">
 
-**Version 1.2.** A Connect IQ watch app (Monkey C) that puts the saw angles of
+**Version 1.3.** A Connect IQ watch app (Monkey C) that puts the saw angles of
 the selected holds on the wrist of the operator. No drawings or images, only
 hold names and MAIN / STEFAN angles, one press per cut.
 
@@ -68,13 +68,15 @@ Screenshots use demo data.
 | **RESET PROGRESS** | Asks *Reset progress?*, then clears the cut marks. Keeps the selected holds. |
 | **RESET HOLDS** | Asks *Untick all holds?*, then unticks all holds. Keeps the cut marks. |
 | **FROM PHONE** · station name | Pulls the catalog and this station's job. Not paired yet: opens **PAIR WATCH** with the code. Shows `no phone / offline` if it fails. |
-| **ABOUT** · `version 1.2` | Saw blade icon, version and a short description. |
+| **ABOUT** · `version 1.3` | Saw blade icon, version and a short description. |
 | hold names | START ticks / unticks a hold (green box = picked). |
 
 **Buttons everywhere:** UP / DOWN move, START selects or marks, BACK goes back.
 Hold UP (MENU) jumps to the top of a list (in BIG MODE: back to the first angle).
 
-**Order of angles:** MAIN high → low, then STEFAN high → low.
+**Order of angles:** MAIN high → low, then STEFAN high → low. STEFAN numbers
+are the **blade tilt** (90° − edge), computed by the server in `/api/watch`,
+so every watch version shows the tilt.
 
 **Colors:** green = cut; red = missed (not cut, but a later angle of the same
 set-up is already cut).
@@ -120,6 +122,14 @@ operators: [`../docs/MULTI_OPERATOR.md`](../docs/MULTI_OPERATOR.md).
 `h` — catalog rows `[name, [main], [stefan]]` (no images, ~3.5 KB);
 `s` — hold names of this station's job; `t` — send time in unix **seconds**
 (fits a Connect IQ 32-bit Number); `n` — station name.
+
+## What changed in 1.3
+
+- **Every angle is ticked on its own.** When one hold has the same angle
+  twice (two panels), each one now has its own mark, like on the website.
+  Before, ticking one ticked both. Marks already saved by 1.2 stay after the
+  update.
+- Works with the same server as 1.2; no website change is needed.
 
 ## What changed in 1.2
 

@@ -8,7 +8,9 @@ import { getAdminUser, parseCookies } from './session.js';
 import { getUserByUsername } from './db.js';
 
 export const ACCESS_COOKIE = 'angles_access';
-export const ACCESS_TTL_MS = 1000 * 60 * 60 * 24 * 30; // 30 days
+// Browsers cap cookie lifetime at 400 days; in practice a device stays
+// unlocked until the workshop code changes (that bumps the version).
+export const ACCESS_TTL_MS = 1000 * 60 * 60 * 24 * 400;
 export const MIN_WORKSHOP_CODE_LENGTH = 8;
 export const MAX_WORKSHOP_CODE_LENGTH = 128;
 

@@ -1,0 +1,70 @@
+{
+  "_note": "Demo data only (no workshop catalog). Expected values were produced by the code on main at 41b85d3 (App.jsx selectedAngles sort + WorkModeOverlay work front) and are frozen here as the golden master.",
+  "rows": [
+    { "id": "a1", "hold": "Bravo", "value": 30, "saw": "main" },
+    { "id": "a2", "hold": "Alpha", "value": 30, "saw": "main" },
+    { "id": "a3", "hold": "Alpha", "value": 45, "saw": "main" },
+    { "id": "a4", "hold": "Charlie", "value": 12.5, "saw": "main" },
+    { "id": "a5", "hold": "Bravo", "value": 0, "saw": "main" },
+    { "id": "a6", "hold": "Alpha", "value": 62, "saw": "stefan" },
+    { "id": "a7", "hold": "Bravo", "value": 48.5, "saw": "stefan" },
+    { "id": "a8", "hold": "Charlie", "value": 62, "saw": "stefan" },
+    { "id": "a9", "hold": "Alpha", "value": 30, "saw": "main" }
+  ],
+  "order": {
+    "main_desc": ["a3", "a2", "a9", "a1", "a4", "a5"],
+    "main_asc": ["a5", "a4", "a2", "a9", "a1", "a3"],
+    "stefan_desc": ["a6", "a8", "a7"],
+    "stefan_asc": ["a7", "a6", "a8"]
+  },
+  "workFront": [
+    {
+      "name": "nothing cut: first row is next",
+      "ids": ["a3", "a2", "a9", "a1", "a4", "a5"],
+      "checked": [],
+      "status": ["next", "open", "open", "open", "open", "open"]
+    },
+    {
+      "name": "cut in order",
+      "ids": ["a3", "a2", "a9", "a1", "a4", "a5"],
+      "checked": ["a3", "a2"],
+      "status": ["done", "done", "next", "open", "open", "open"]
+    },
+    {
+      "name": "jumped past two rows: they are skipped, next is after the front",
+      "ids": ["a3", "a2", "a9", "a1", "a4", "a5"],
+      "checked": ["a3", "a1"],
+      "status": ["done", "skipped", "skipped", "done", "next", "open"]
+    },
+    {
+      "name": "last row cut first: everything above is skipped, no next",
+      "ids": ["a3", "a2", "a9", "a1", "a4", "a5"],
+      "checked": ["a5"],
+      "status": ["skipped", "skipped", "skipped", "skipped", "skipped", "done"]
+    },
+    {
+      "name": "all cut",
+      "ids": ["a6", "a8", "a7"],
+      "checked": ["a6", "a8", "a7"],
+      "status": ["done", "done", "done"]
+    },
+    {
+      "name": "empty list",
+      "ids": [],
+      "checked": [],
+      "status": []
+    }
+  ],
+  "labels": [
+    [45, "45°"],
+    [0, "0°"],
+    [28.2, "28.2°"],
+    [12.5, "12.5°"],
+    [22.25, "22.3°"],
+    [22.35, "22.4°"],
+    [29.96, "30.0°"],
+    [30.0000000001, "30°"],
+    ["17", "17°"],
+    [-0, "0°"]
+  ]
+}

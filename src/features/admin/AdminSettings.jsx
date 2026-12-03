@@ -59,15 +59,16 @@ export function AdminSettings({ styles, children }) {
     };
 
     return (
-        <div style={{ ...styles.tableBody, display: "flex", flexDirection: "column", gap: 20, maxWidth: 520 }}>
+        <div style={{ ...styles.tableBody, display: "flex", flexDirection: "column", gap: 20, overflowY: "auto", WebkitOverflowScrolling: "touch" }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: 20, maxWidth: 560, paddingBottom: 24 }}>
             <div style={{ ...styles.tableTitleCenter, textAlign: "left" }}>SETTINGS</div>
 
             <Section
                 title="WORKSHOP CODE"
-                text="Operators open the catalog with this code; a device stays unlocked for 30 days. Setting a new code signs every operator device out at once (use it when someone leaves)."
+                text="Operators open the catalog with this code once per device; the device stays unlocked until the code changes. Setting a new code signs every operator device out at once (use it when someone leaves). Confirm with your admin password."
             >
-                <input style={inputStyle} type="password" autoComplete="off" placeholder={`New code, at least ${MIN_CODE} characters`} value={code} onChange={(e) => setCode(e.target.value)} />
-                <input style={inputStyle} type="password" autoComplete="current-password" placeholder="Your password" value={codePw} onChange={(e) => setCodePw(e.target.value)} />
+                <input style={inputStyle} type="text" name="new-workshop-code" autoComplete="off" autoCapitalize="none" spellCheck={false} aria-label="New workshop code" placeholder={`New workshop code, at least ${MIN_CODE} characters`} value={code} onChange={(e) => setCode(e.target.value)} />
+                <input style={inputStyle} type="password" name="admin-password-confirm" autoComplete="current-password" aria-label="Your admin password" placeholder="Your admin password (to confirm)" value={codePw} onChange={(e) => setCodePw(e.target.value)} />
                 <button type="button" style={styles.btnPrimary} disabled={busy === "code"} onClick={saveCode}>
                     {busy === "code" ? "SAVING…" : "SET WORKSHOP CODE"}
                 </button>
@@ -83,6 +84,7 @@ export function AdminSettings({ styles, children }) {
             </Section>
 
             {children}
+            </div>
         </div>
     );
 }

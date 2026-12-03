@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { toAngleLabel } from '../domain/angles.js';
+import { DEFAULT_SORT, formatSetting, orderCutRows, workFrontStatus } from '../core/index.ts';
 
 /* Custom dropdown for ALL/MAIN/STEFAN filter used inside WorkModeOverlay */
 function WorkModeFilterSelect({ value, onChange, t }) {
@@ -40,7 +40,7 @@ function WorkModeRow({ row, checked, isNext, isSkipped, onToggle, t }) {
                 borderLeft: accent ? `4px solid ${accent}` : `1px solid ${t.border}`,
             }}
         >
-            <span style={{ fontWeight: 700, fontSize: 18, color: checked ? t.strike : t.text, textDecoration: checked ? "line-through" : "none" }}>{toAngleLabel(row.value)}</span>
+            <span style={{ fontWeight: 700, fontSize: 18, color: checked ? t.strike : t.text, textDecoration: checked ? "line-through" : "none" }}>{formatSetting(row)}</span>
             <span style={{ fontSize: 16, color: checked ? t.strike : t.sub, textDecoration: checked ? "line-through" : "none" }}>{row.hold}</span>
             <div
                 onClick={(e) => onToggle(row.id, e)}
@@ -63,24 +63,22 @@ function WorkModeRow({ row, checked, isNext, isSkipped, onToggle, t }) {
 }
 
 /* Main fullscreen work-mode overlay */
+// One ordered list of a set-up. Status (done / next / skipped) comes from
+// Angles Core so the rule lives in one place.
+function WorkModeList({ rows, checkedAngles, onToggle, t }) {
+    const status = workFrontStatus(rows.map((r) => r.id), (id) => checkedAngles.has(id));
+    return rows.map((r, i) => (
+        <WorkModeRow key={r.id} row={r} checked={status[i] === "done"} isNext={status[i] === "next"} isSkipped={status[i] === "skipped"} onToggle={onToggle} t={t} />
+    ));
+}
+
 function WorkModeOverlay({ main, stefan, checkedAngles, onToggleCheck, onExit, showSaved, theme, onToggleTheme }) {
     const [filter, setFilter] = useState("all"); // all | main | stefan
-    const [mainSort, setMainSort] = useState("desc");
-    const [stefanSort, setStefanSort] = useState("asc");
+    const [mainSort, setMainSort] = useState(DEFAULT_SORT.main);
+    const [stefanSort, setStefanSort] = useState(DEFAULT_SORT.stefan);
 
-    const sortedMain = useMemo(() => {
-        const arr = [...main];
-        return mainSort === "asc"
-            ? arr.sort((a, b) => a.value - b.value || a.hold.localeCompare(b.hold))
-            : arr.sort((a, b) => b.value - a.value || a.hold.localeCompare(b.hold));
-    }, [main, mainSort]);
-
-    const sortedStefan = useMemo(() => {
-        const arr = [...stefan];
-        return stefanSort === "asc"
-            ? arr.sort((a, b) => a.value - b.value || a.hold.localeCompare(b.hold))
-            : arr.sort((a, b) => b.value - a.value || a.hold.localeCompare(b.hold));
-    }, [stefan, stefanSort]);
+    const sortedMain = useMemo(() => orderCutRows(main, mainSort), [main, mainSort]);
+    const sortedStefan = useMemo(() => orderCutRows(stefan, stefanSort), [stefan, stefanSort]);
 
     const showMain = filter !== "stefan";
     const showStefan = filter !== "main";
@@ -111,24 +109,7 @@ function WorkModeOverlay({ main, stefan, checkedAngles, onToggleCheck, onExit, s
                                 {mainSort === "asc" ? "↑" : "↓"}
                             </button>
                         </div>
-                        {(() => {
-                            let lastCheckedIdx = -1;
-                            for (let j = sortedMain.length - 1; j >= 0; j--) {
-                                if (checkedAngles.has(sortedMain[j].id)) { lastCheckedIdx = j; break; }
-                            }
-                            // Next = first unchecked AFTER the work front (last checked row),
-                            // so it never lands on a row that was already jumped past.
-                            let nextIdx = -1;
-                            for (let j = lastCheckedIdx + 1; j < sortedMain.length; j++) {
-                                if (!checkedAngles.has(sortedMain[j].id)) { nextIdx = j; break; }
-                            }
-                            return sortedMain.map((r, i) => {
-                                const checked = checkedAngles.has(r.id);
-                                const isNext = i === nextIdx;
-                                const isSkipped = !checked && !isNext && i < lastCheckedIdx;
-                                return <WorkModeRow key={r.id} row={r} checked={checked} isNext={isNext} isSkipped={isSkipped} onToggle={onToggleCheck} t={t} />;
-                            });
-                        })()}
+                        <WorkModeList rows={sortedMain} checkedAngles={checkedAngles} onToggle={onToggleCheck} t={t} />
                     </div>
                 )}
                 {showStefan && sortedStefan.length > 0 && (
@@ -139,24 +120,7 @@ function WorkModeOverlay({ main, stefan, checkedAngles, onToggleCheck, onExit, s
                                 {stefanSort === "asc" ? "↑" : "↓"}
                             </button>
                         </div>
-                        {(() => {
-                            let lastCheckedIdx = -1;
-                            for (let j = sortedStefan.length - 1; j >= 0; j--) {
-                                if (checkedAngles.has(sortedStefan[j].id)) { lastCheckedIdx = j; break; }
-                            }
-                            // Next = first unchecked AFTER the work front (last checked row),
-                            // so it never lands on a row that was already jumped past.
-                            let nextIdx = -1;
-                            for (let j = lastCheckedIdx + 1; j < sortedStefan.length; j++) {
-                                if (!checkedAngles.has(sortedStefan[j].id)) { nextIdx = j; break; }
-                            }
-                            return sortedStefan.map((r, i) => {
-                                const checked = checkedAngles.has(r.id);
-                                const isNext = i === nextIdx;
-                                const isSkipped = !checked && !isNext && i < lastCheckedIdx;
-                                return <WorkModeRow key={r.id} row={r} checked={checked} isNext={isNext} isSkipped={isSkipped} onToggle={onToggleCheck} t={t} />;
-                            });
-                        })()}
+                        <WorkModeList rows={sortedStefan} checkedAngles={checkedAngles} onToggle={onToggleCheck} t={t} />
                     </div>
                 )}
                 {sortedMain.length === 0 && sortedStefan.length === 0 && (

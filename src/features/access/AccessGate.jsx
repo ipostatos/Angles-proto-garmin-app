@@ -119,11 +119,11 @@ export function AccessGate({ onUnlocked }) {
                 <div style={{ fontSize: 16, fontWeight: 700 }}>Workshop access</div>
                 <div style={{ fontSize: 12, color: theme.colors.textMuted, lineHeight: 1.5 }}>
                     {status.hasWorkshopCode
-                        ? "Enter the workshop code to open the angle catalog. This device stays unlocked for 30 days."
+                        ? "Enter the workshop code to open the angle catalog. This device stays unlocked until the code changes."
                         : "The workshop code is not set yet. An admin has to sign in and set it."}
                 </div>
                 {status.hasWorkshopCode && (
-                    <Field label="Workshop code" type="password" value={f.code} onChange={set("code")} autoComplete="off" autoFocus />
+                    <Field label="Workshop code" type="text" name="workshop-code" value={f.code} onChange={set("code")} autoComplete="off" autoCapitalize="none" spellCheck={false} autoFocus />
                 )}
                 {error && <div role="alert" style={{ fontSize: 12, color: "#c53030" }}>{error}</div>}
                 {status.hasWorkshopCode && (

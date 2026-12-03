@@ -3,6 +3,19 @@
 All notable changes to this project are documented here. This project loosely
 follows [Semantic Versioning](https://semver.org/).
 
+## v2.0.1
+
+### Fixed
+- Admin SETTINGS scrolls down to the stations and watches; the admin sidebar is
+  wider so CATALOG / HISTORY / SETTINGS fit.
+- The new workshop code is a plain text field, so the browser no longer fills
+  the saved admin password into it (that made "set workshop code" fail with
+  "password is not correct").
+
+### Changed
+- A device unlocked with the workshop code stays unlocked until the code
+  changes (cookie up to 400 days, the browser maximum) instead of 30 days.
+
 ## v2.0 — access, stations, storage
 
 ### Added
