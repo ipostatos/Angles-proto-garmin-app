@@ -19,7 +19,9 @@ function ago(seconds, nowMs) {
 
 /**
  * Stations (one per saw or operator) and the watches paired to each.
- * Pairing: the watch shows a 6-digit code (Holds → PAIR WATCH); enter it here.
+ * Adding a watch: OPEN PAIRING (10 min), then scan the QR on the watch's PAIR
+ * WATCH screen with the phone camera (opens #/pair/<claim>). The watch waits
+ * for the window by itself. The 6-digit code below is the fallback.
  */
 export function AdminStations({ styles }) {
     const [stations, setStations] = useState(null);
@@ -116,37 +118,45 @@ export function AdminStations({ styles }) {
                 <button type="button" style={styles.btnPrimary} onClick={addStation}>ADD</button>
             </div>
 
-            {stations?.length > 0 && (
-                <div style={{ display: "flex", flexDirection: "column", gap: 8, paddingTop: 8, borderTop: `1px solid ${theme.colors.borderLight}` }}>
-                    <div style={{ fontSize: 12, fontWeight: 700 }}>Pair a watch</div>
-                    <div style={{ fontSize: 12, color: theme.colors.textMuted, lineHeight: 1.5 }}>
-                        1. Open pairing here (10 minutes). 2. On the watch: Angles → FROM PHONE; it shows a 6-digit code.
-                        3. Enter the code below and pick the station.
-                    </div>
-                    <button
-                        type="button"
-                        style={styles.btnGhost}
-                        onClick={() => act(async () => { const r = await openPairing(); setOpenUntil(r.until); setNow(Date.now()); }, "Pairing is open for 10 minutes")}
-                    >
-                        {open
-                            ? `PAIRING OPEN · ${Math.floor((openUntil - now) / 60000)}:${String(Math.floor(((openUntil - now) % 60000) / 1000)).padStart(2, "0")}`
-                            : "OPEN PAIRING (10 MIN)"}
-                    </button>
-                    <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                        <input style={{ ...inputStyle, width: 110, letterSpacing: "0.2em" }} inputMode="numeric" placeholder="123456" maxLength={7}
-                            value={pair.code} onChange={(e) => setPair({ ...pair, code: e.target.value })} aria-label="Code from the watch" />
-                        <select style={{ ...inputStyle, flex: 1 }} value={pair.station || stations[0].id}
-                            onChange={(e) => setPair({ ...pair, station: e.target.value })} aria-label="Station">
-                            {stations.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
-                        </select>
-                    </div>
-                    <div style={{ display: "flex", gap: 8 }}>
-                        <input style={{ ...inputStyle, flex: 1 }} placeholder="Name of the watch (optional)" maxLength={40}
-                            value={pair.label} onChange={(e) => setPair({ ...pair, label: e.target.value })} />
-                        <button type="button" style={styles.btnPrimary} onClick={approve}>PAIR</button>
-                    </div>
+            <div style={{ display: "flex", flexDirection: "column", gap: 8, paddingTop: 8, borderTop: `1px solid ${theme.colors.borderLight}` }}>
+                <div style={{ fontSize: 12, fontWeight: 700 }}>Add a watch</div>
+                <div style={{ fontSize: 12, color: theme.colors.textMuted, lineHeight: 1.5 }}>
+                    1. Press OPEN PAIRING. 2. Open Angles on the new watch: the QR code appears by itself (any order works, the watch waits for the window).
+                    3. Scan it with the phone camera, check the 6 digits, pick the station, press ADD.
                 </div>
-            )}
+                <button
+                    type="button"
+                    style={styles.btnGhost}
+                    onClick={() => act(async () => { const r = await openPairing(); setOpenUntil(r.until); setNow(Date.now()); }, "Pairing is open for 10 minutes")}
+                >
+                    {open
+                        ? `PAIRING OPEN · ${Math.floor((openUntil - now) / 60000)}:${String(Math.floor(((openUntil - now) % 60000) / 1000)).padStart(2, "0")}`
+                        : "OPEN PAIRING (10 MIN)"}
+                </button>
+                {stations?.length > 0 && (
+                    <details>
+                        <summary style={{ fontSize: 12, cursor: "pointer" }}>Pair with a code instead</summary>
+                        <div style={{ display: "flex", flexDirection: "column", gap: 8, paddingTop: 8 }}>
+                            <div style={{ fontSize: 12, color: theme.colors.textMuted, lineHeight: 1.5 }}>
+                                Enter the 6-digit code shown under the QR on the watch and pick the station.
+                            </div>
+                            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                                <input style={{ ...inputStyle, width: 110, letterSpacing: "0.2em" }} inputMode="numeric" placeholder="123456" maxLength={7}
+                                    value={pair.code} onChange={(e) => setPair({ ...pair, code: e.target.value })} aria-label="Code from the watch" />
+                                <select style={{ ...inputStyle, flex: 1 }} value={pair.station || stations[0].id}
+                                    onChange={(e) => setPair({ ...pair, station: e.target.value })} aria-label="Station">
+                                    {stations.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+                                </select>
+                            </div>
+                            <div style={{ display: "flex", gap: 8 }}>
+                                <input style={{ ...inputStyle, flex: 1 }} placeholder="Name of the watch (optional)" maxLength={40}
+                                    value={pair.label} onChange={(e) => setPair({ ...pair, label: e.target.value })} />
+                                <button type="button" style={styles.btnPrimary} onClick={approve}>PAIR</button>
+                            </div>
+                        </div>
+                    </details>
+                )}
+            </div>
         </section>
     );
 }

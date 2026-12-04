@@ -37,6 +37,11 @@ export const deleteStation = (id) => call('station', { body: { id, delete: true 
 export const approveWatch = (code, stationId, label) => call('approve', { body: { code, station: stationId, label } });
 export const openPairing = () => call('open');
 
+/** Pair the watch whose QR was scanned: target = { station } or { newStation }. */
+/** { code }: the 6 digits the watch with this QR claim shows (admin check before ADD). */
+export const claimInfo = (claim) => call('claiminfo', { body: { claim } });
+export const claimWatch = (claim, target, label) => call('claim', { body: { claim, ...target, label } });
+
 /** Admin view: { stations, pairingOpenUntil } */
 export async function listStationsAdmin() {
     return call('stations', { method: 'GET' });

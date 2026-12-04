@@ -3,6 +3,10 @@ import ReactDOM from 'react-dom/client'
 import { Toaster } from 'react-hot-toast'
 import App from './App'
 import { ErrorBoundary } from './components/ErrorBoundary'
+import { captureClaimFromHash } from './features/pair/pendingClaim.js'
+
+// A watch QR opens #/pair/<claim>: keep the claim, take it out of the address bar.
+captureClaimFromHash()
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>

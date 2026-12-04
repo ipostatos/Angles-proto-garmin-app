@@ -3,6 +3,26 @@
 All notable changes to this project are documented here. This project loosely
 follows [Semantic Versioning](https://semver.org/).
 
+## v2.1 — pair a watch by QR
+
+### Added
+- **Pair by QR.** Angles 1.4 on the watch shows a QR code; the admin scans it
+  with the phone camera, the site opens **ADD A WATCH** (sign-in first if
+  needed), the admin picks a station or names a new one, presses ADD. The QR
+  holds a one-time claim (128 bit, 15 min, stored hashed) after `#`, so it
+  never reaches server logs. The page shows the watch's 6-digit code to compare
+  before ADD (`?a=claiminfo`), so a link sent by someone else cannot quietly add
+  their watch. `POST /api/watch?a=claim`.
+
+### Changed
+- The pairing window stays (OPEN PAIRING, 10 min), but the order no longer
+  matters: Angles 1.4 waits on its screen and shows the QR as soon as the
+  window opens.
+- Hold search keeps its text after ticking a hold, so a family with one name
+  (Parapetto 60 / 70 / 80) can be ticked in a row; the × in the field clears it.
+- SETTINGS → Stations: short "Add a watch" steps with OPEN PAIRING; the 6-digit
+  form is folded under "Pair with a code instead".
+
 ## v2.0.1
 
 ### Fixed

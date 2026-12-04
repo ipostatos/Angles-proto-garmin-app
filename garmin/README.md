@@ -2,7 +2,7 @@
 
 <img src="docs/screenshots/icon.png" width="72" align="right" alt="Angles launcher icon: a saw blade">
 
-**Version 1.3.** A Connect IQ watch app (Monkey C) that puts the saw angles of
+**Version 1.4.** A Connect IQ watch app (Monkey C) that puts the saw angles of
 the selected holds on the wrist of the operator. No drawings or images, only
 hold names and MAIN / STEFAN angles, one press per cut.
 
@@ -68,7 +68,7 @@ Screenshots use demo data.
 | **RESET PROGRESS** | Asks *Reset progress?*, then clears the cut marks. Keeps the selected holds. |
 | **RESET HOLDS** | Asks *Untick all holds?*, then unticks all holds. Keeps the cut marks. |
 | **FROM PHONE** · station name | Pulls the catalog and this station's job. Not paired yet: opens **PAIR WATCH** with the code. Shows `no phone / offline` if it fails. |
-| **ABOUT** · `version 1.3` | Saw blade icon, version and a short description. |
+| **ABOUT** · `version 1.4` | Saw blade icon, version and a short description. |
 | hold names | START ticks / unticks a hold (green box = picked). |
 
 **Buttons everywhere:** UP / DOWN move, START selects or marks, BACK goes back.
@@ -117,11 +117,24 @@ operators: [`../docs/MULTI_OPERATOR.md`](../docs/MULTI_OPERATOR.md).
 | `GET /api/watch` (paired) | `200 { "r": 7, "h": [["Amon", [24.7, 39.8], [32, 39.8]], ...], "s": ["Amon"], "t": 1790939847, "n": "Saw 1" }` |
 | `GET /api/watch` (unknown token) | `401 { "e": "unpaired" }` |
 | `GET /api/watch` (waiting) | `403 { "e": "pending", "c": "123456" }` |
-| `POST /api/watch?a=pair` | `200 { "c": "123456", "k": "<token>" }` (code valid 15 min; a waiting watch gets only a new `c`); `403 { "e": "closed" }` when no admin has pairing open |
+| `POST /api/watch?a=pair` | `200 { "c": "123456", "q": "<claim>", "k": "<token>" }` (code and claim valid 15 min; a waiting watch gets a new `c` and `q`, no `k`). The watch shows `https://avacut.vercel.app/#/pair/<claim>` as a QR (version 4-M). |
 
 `h` — catalog rows `[name, [main], [stefan]]` (no images, ~3.5 KB);
 `s` — hold names of this station's job; `t` — send time in unix **seconds**
 (fits a Connect IQ 32-bit Number); `n` — station name.
+
+## What changed in 1.4
+
+- **Pair by QR.** A watch that was never paired opens straight on a QR code;
+  the admin scans it with the phone camera, picks the station and presses ADD
+  on the website. The 6-digit code stays under the QR as a fallback.
+- While the pairing window is closed the screen shows `Admin: SETTINGS / OPEN
+  PAIRING / waiting...` and keeps asking every 5 s; the QR appears by itself
+  once the admin opens the window (no START needed).
+- The pairing screen asks for a fresh code each time it opens, and again by
+  itself when the old one expires.
+- QR encoder from Zappka QR for Garmin (MIT, same author), unit tests in
+  `tests/` (run with `monkeyc ... -t` and `monkeydo <prg> <device> /t`).
 
 ## What changed in 1.3
 
@@ -190,7 +203,9 @@ Replace the file to update. Saved holds and progress are kept across updates.
 | `source/BigView.mc` | BIG MODE screen and buttons. |
 | `source/AnglesView.mc` | Colored LIST view. |
 | `source/AboutView.mc` | ABOUT screen. |
-| `source/PairView.mc` | PAIR WATCH screen: code, polling, PAIRED. |
+| `source/PairView.mc` | PAIR WATCH screen: QR + code, polling, PAIRED. |
+| `source/qr/` | QR encoder and renderer (from Zappka QR for Garmin, MIT). |
+| `tests/` | Unit tests (QR encoder, pairing URL size). |
 | `tools/build-catalog.mjs` | Writes the bundled catalog from an admin EXPORT file. |
 | `tools/build-icon.py` | Draws the saw blade launcher icon. |
 | `docs/screenshots/` | Simulator screenshots (Instinct 3 AMOLED 45mm). |

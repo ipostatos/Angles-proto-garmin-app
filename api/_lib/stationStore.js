@@ -29,12 +29,18 @@ async function ensure(sql) {
             last_seen    TIMESTAMPTZ
         )
     `;
+    // one-time QR claim (SHA-256), lives and dies with the pairing code
+    await sql`ALTER TABLE watch_devices ADD COLUMN IF NOT EXISTS claim_hash TEXT`;
     // a live pairing code belongs to exactly one waiting watch (expired ones go first,
     // so old duplicates can never block the index)
     await sql`DELETE FROM watch_devices WHERE station_id IS NULL AND (pair_expires IS NULL OR pair_expires < now())`;
     await sql`
         CREATE UNIQUE INDEX IF NOT EXISTS watch_devices_pending_code_idx
             ON watch_devices (pair_code) WHERE station_id IS NULL
+    `;
+    await sql`
+        CREATE UNIQUE INDEX IF NOT EXISTS watch_devices_pending_claim_idx
+            ON watch_devices (claim_hash) WHERE station_id IS NULL
     `;
     // One-time carry-over of the v1 single selection into a first station.
     // The flag makes it run once ever, not on every cold start.
@@ -141,13 +147,13 @@ export const neonStationStore = {
     },
 
     /**
-     * Register (or refresh) a waiting watch with a pairing code. An already
+     * Register (or refresh) a waiting watch with a pairing code and a QR claim hash. An already
      * approved watch keeps its station. Expired waiting rows are swept, and
      * when `maxPending` are waiting the oldest one makes room, so a flood can
      * delay pairing but never block it.
      * @returns {{ alreadyPaired: boolean }} — throws { code: '23505' } on a code clash
      */
-    async startPairing(tokenHash, code, expiresMs, maxPending) {
+    async startPairing(tokenHash, code, claimHash, expiresMs, maxPending) {
         const sql = getSql();
         await ensure(sql);
         await sql`DELETE FROM watch_devices WHERE station_id IS NULL AND (pair_expires IS NULL OR pair_expires < now())`;
@@ -160,10 +166,11 @@ export const neonStationStore = {
         `;
         const expires = new Date(expiresMs).toISOString();
         const rows = await sql`
-            INSERT INTO watch_devices (token_hash, pair_code, pair_expires)
-            VALUES (${tokenHash}, ${code}, ${expires})
+            INSERT INTO watch_devices (token_hash, pair_code, claim_hash, pair_expires)
+            VALUES (${tokenHash}, ${code}, ${claimHash}, ${expires})
             ON CONFLICT (token_hash) DO UPDATE
                SET pair_code = CASE WHEN watch_devices.station_id IS NULL THEN EXCLUDED.pair_code ELSE NULL END,
+                   claim_hash = CASE WHEN watch_devices.station_id IS NULL THEN EXCLUDED.claim_hash ELSE NULL END,
                    pair_expires = CASE WHEN watch_devices.station_id IS NULL THEN EXCLUDED.pair_expires ELSE NULL END
             RETURNING station_id
         `;
@@ -196,8 +203,33 @@ export const neonStationStore = {
         await ensure(sql);
         const rows = await sql`
             UPDATE watch_devices
-               SET station_id = ${stationId}, label = ${label}, pair_code = NULL, pair_expires = NULL
+               SET station_id = ${stationId}, label = ${label}, pair_code = NULL, claim_hash = NULL, pair_expires = NULL
              WHERE pair_code = ${code} AND station_id IS NULL AND pair_expires > now()
+               AND EXISTS (SELECT 1 FROM stations WHERE id = ${stationId})
+            RETURNING token_hash
+        `;
+        return rows.length === 1;
+    },
+
+    /** The 6-digit code of the waiting watch showing this live QR claim, or null. */
+    async claimCode(claimHash) {
+        const sql = getSql();
+        await ensure(sql);
+        const rows = await sql`
+            SELECT pair_code FROM watch_devices
+             WHERE claim_hash = ${claimHash} AND station_id IS NULL AND pair_expires > now()
+        `;
+        return rows[0]?.pair_code ?? null;
+    },
+
+    /** Pair the waiting watch whose QR claim was scanned; false when it is gone or expired. */
+    async approveClaim(claimHash, stationId, label) {
+        const sql = getSql();
+        await ensure(sql);
+        const rows = await sql`
+            UPDATE watch_devices
+               SET station_id = ${stationId}, label = ${label}, pair_code = NULL, claim_hash = NULL, pair_expires = NULL
+             WHERE claim_hash = ${claimHash} AND station_id IS NULL AND pair_expires > now()
                AND EXISTS (SELECT 1 FROM stations WHERE id = ${stationId})
             RETURNING token_hash
         `;
