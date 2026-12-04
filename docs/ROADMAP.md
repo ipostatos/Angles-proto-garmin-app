@@ -75,10 +75,15 @@ behavior moved and the PR is wrong):
 - **Security housekeeping** — `login_attempts` pruning (F5), client IP from the
   Vercel header, API tests excluded from deployed functions.
 
-## v2.1 — next
+## v2.1 — pair by QR (done)
 
-- Repo hardening on the public repository: branch protection, required status
-  checks, secret push-protection (D11 residual; GitHub UI).
+- Angles 1.4 shows a QR on the pairing screen and waits for the pairing window
+  by itself; the phone camera opens ADD A WATCH (admin sign-in, 6-digit check,
+  station or new station). One-time claim, 15 min, stored hashed.
+- Hold search keeps its text after ticking a hold; × clears it.
+
+## v2.2 — next
+
 - Live watch status on the website (last sync per watch is already stored).
 - Optional per-operator accounts instead of a shared workshop code, if the
   team grows.

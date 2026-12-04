@@ -5,6 +5,8 @@ import { loadState, loadLastModified, getAndResetDidRecover } from './storage/db
 import { getSession, login as apiLogin, logout as apiLogout } from './storage/auth.js';
 import { saveWorkProgress, loadWorkProgress, clearWorkProgress, LS_WORK_PROGRESS_KEY } from './storage/workProgress.js';
 import { useHashRoute } from './hooks/useHashRoute.js';
+import { PairWatchPage } from './features/pair/PairWatchPage.jsx';
+import { clearPendingClaim, peekPendingClaim } from './features/pair/pendingClaim.js';
 import { loadLastSeenChangeId, saveLastSeenChangeId } from './storage/changeNotifications.js';
 import { SearchIcon, PrinterIcon, PhoneIcon, WatchIcon } from './components/icons.jsx';
 import { SendToWatchDialog } from './features/operator/SendToWatchDialog.jsx';
@@ -168,6 +170,14 @@ export default function App() {
     // straight onto /admin is never locked out before we know who they are.
     useEffect(() => {
         if (sessionLoading) return;
+        // A scanned watch QR (#/pair): ask for the admin sign-in but stay on the route.
+        if (route === "/pair" && !currentUser) {
+            setLoginUser("");
+            setLoginPass("");
+            setLoginError("");
+            setShowLogin(true);
+            return;
+        }
         if (route === "/admin" && !currentUser) {
             setLoginUser("");
             setLoginPass("");
@@ -203,7 +213,8 @@ export default function App() {
             setShowLogin(false);
             setLoginPass("");
             setShowPass(false);
-            window.location.hash = "#/admin";
+            // back to "ADD A WATCH" when the sign-in came from a scanned watch QR
+            window.location.hash = peekPendingClaim() ? "#/pair" : "#/admin";
         } catch (err) {
             console.warn("Login failed:", err);
             shake(err?.status === 401 ? "Invalid username or password" : "Sign-in error. Please try again.");
@@ -468,13 +479,8 @@ export default function App() {
         return () => window.removeEventListener("popstate", onPop);
     }, [workMode, exitWorkMode]);
 
-    // Clear search when a hold is added so the full list reappears
-    const prevSizeRef = useRef(0);
-    useEffect(() => {
-        const size = selectedHolds.size;
-        if (size > prevSizeRef.current) setHoldSearch("");
-        prevSizeRef.current = size;
-    }, [selectedHolds]);
+    // The search stays after ticking a hold, so a family with one name
+    // (Parapetto 60 / 70 / 80) can be ticked in a row; × clears it.
 
     // Auto-save work progress when in work mode
     useEffect(() => {
@@ -527,6 +533,19 @@ export default function App() {
                     <button type="button" style={styles.btnPrimary} onClick={loadCatalog}>Retry</button>
                 </div>
             </div>
+        );
+    }
+
+    if (route === "/pair" && currentUser) {
+        return (
+            <PairWatchPage
+                claim={peekPendingClaim()}
+                styles={styles}
+                onDone={() => {
+                    clearPendingClaim();
+                    window.location.hash = "#/admin";
+                }}
+            />
         );
     }
 
@@ -1140,9 +1159,21 @@ export default function App() {
                                     placeholder="Search..."
                                     style={styles.searchInput}
                                 />
-                                <span style={styles.searchIconWrap} aria-hidden="true">
-                                    <SearchIcon />
-                                </span>
+                                {/* the icon wrap ignores taps (pointer-events: none); the × button must not */}
+                                {holdSearch ? (
+                                    <button
+                                        type="button"
+                                        aria-label="Clear search"
+                                        onClick={() => setHoldSearch("")}
+                                        style={{ ...styles.searchIconWrap, pointerEvents: "auto", minWidth: 36, minHeight: 36, margin: "-8px -8px -8px 0", border: "none", background: "transparent", cursor: "pointer", fontSize: 22, lineHeight: 1, padding: 0, color: theme.colors.textMuted }}
+                                    >
+                                        ×
+                                    </button>
+                                ) : (
+                                    <span style={styles.searchIconWrap} aria-hidden="true">
+                                        <SearchIcon />
+                                    </span>
+                                )}
                             </div>
                         </div>
 

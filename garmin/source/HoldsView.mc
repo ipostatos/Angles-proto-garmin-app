@@ -98,7 +98,7 @@ class HoldsView extends ScrollList {
             var paired = Storage.getValue("station") instanceof String;
             if (!paired) {
                 // not paired yet (or waiting): show the code screen, which pairs and polls
-                var pv = new PairView();
+                var pv = new PairView(false);
                 WatchUi.pushView(pv, new PairDelegate(pv), WatchUi.SLIDE_LEFT);
                 return;
             }

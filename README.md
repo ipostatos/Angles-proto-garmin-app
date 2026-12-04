@@ -89,7 +89,7 @@ The web app is used daily on the workshop floor.
 <tr>
 <td valign="top">
 
-<img src="docs/assets/icons/watch.svg" width="20" alt=""> **Garmin watch app** — BIG MODE, colored list, auto-jump with vibration, offline after sync. Paired to a station with a 6-digit code.
+<img src="docs/assets/icons/watch.svg" width="20" alt=""> **Garmin watch app** — BIG MODE, colored list, auto-jump with vibration, offline after sync. Paired to a station by scanning a QR code on the watch with the phone camera.
 
 </td>
 <td valign="top">
@@ -155,7 +155,22 @@ All screenshots use demo data.
 
 | Holds | Pairing | BIG MODE | Cut | Missed | List |
 |---|---|---|---|---|---|
-| <img src="garmin/docs/screenshots/holds.png" width="120" alt="Holds screen"> | <img src="garmin/docs/screenshots/pair.png" width="120" alt="Pair watch screen with a 6-digit code"> | <img src="garmin/docs/screenshots/big-open.png" width="120" alt="BIG MODE open angle"> | <img src="garmin/docs/screenshots/big-cut.png" width="120" alt="BIG MODE angle cut, green"> | <img src="garmin/docs/screenshots/big-missed.png" width="120" alt="BIG MODE missed angle, red"> | <img src="garmin/docs/screenshots/list.png" width="120" alt="Colored list"> |
+| <img src="garmin/docs/screenshots/holds.png" width="120" alt="Holds screen"> | <img src="garmin/docs/screenshots/pair.png" width="120" alt="Pair watch screen: QR code with the 6-digit code under it"> | <img src="garmin/docs/screenshots/big-open.png" width="120" alt="BIG MODE open angle"> | <img src="garmin/docs/screenshots/big-cut.png" width="120" alt="BIG MODE angle cut, green"> | <img src="garmin/docs/screenshots/big-missed.png" width="120" alt="BIG MODE missed angle, red"> | <img src="garmin/docs/screenshots/list.png" width="120" alt="Colored list"> |
+
+**Pairing a watch by QR**: open pairing in SETTINGS, the watch shows a QR (it
+waits for the window by itself), scan it with the phone camera, check the 6
+digits, press ADD.
+
+<p align="center">
+  <img src="garmin/docs/screenshots/pair-wait.png" width="150" alt="Watch waiting for the pairing window: Admin: SETTINGS, OPEN PAIRING, waiting">
+  &nbsp;
+  <img src="garmin/docs/screenshots/pair.png" width="150" alt="Watch showing the pairing QR code and the 6-digit code">
+  &nbsp;
+  <img src="docs/screenshots/web-add-watch.png" width="190" alt="Phone page ADD A WATCH: check the 6 digits, name the watch, pick the station, ADD">
+  &nbsp;
+  <img src="docs/screenshots/web-add-watch-settings.png" width="330" alt="Admin settings: stations, Add a watch steps, PAIRING OPEN countdown">
+  <br><sub>Watch waits for the window · QR on the watch · phone after scanning · admin settings with the window open</sub>
+</p>
 
 ## Cutting angles above 45°
 
@@ -169,7 +184,7 @@ tilt moves one way through the job. Details: [`docs/CUTTING.md`](docs/CUTTING.md
 ## Garmin watch
 
 1. Install the `.prg` on the watch (USB, `GARMIN\APPS`).
-2. Admin: **SETTINGS → OPEN PAIRING**. Watch: **FROM PHONE** shows a 6-digit code. Admin enters it and picks the station.
+2. Admin: **SETTINGS → OPEN PAIRING**. Open Angles on the new watch: it shows a QR code (it waits for the window by itself). Admin scans it with the phone camera, checks the 6 digits, picks the station, presses **ADD**.
 3. Operators press **⌚** on the website, pick the station, then **FROM PHONE** on the watch.
 
 Step by step with troubleshooting: [`docs/WATCH_SETUP.md`](docs/WATCH_SETUP.md).
@@ -258,7 +273,7 @@ See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 ## Security
 
 - Catalog, images, stations and the watch API need a workshop-code device, an admin session or a paired watch token. The workshop cookie uses a key derived from `SESSION_SECRET` and can never pass as an admin session.
-- Wrong workshop codes, setup tokens, pairing requests, unknown watch tokens and wrong pairing codes are throttled (IPv6 per /64, plus a global cap for workshop codes). Watches get codes only while an admin has pairing open.
+- Wrong workshop codes, setup tokens, pairing requests, unknown watch tokens and wrong pairing codes are throttled (IPv6 per /64, plus a global cap for workshop codes). Watches get codes only while an admin has pairing open; a watch is paired only by a signed-in admin, with a one-time QR claim (128 bit, 15 minutes) or its 6-digit code.
 - The first-run screen needs `SETUP_TOKEN` in production, so a fresh deploy cannot be claimed by someone else.
 - CSP, HSTS and frame headers in [`vercel.json`](vercel.json); secret scanning and `npm audit` in CI.
 
@@ -266,8 +281,9 @@ Details: [`THREAT_MODEL.md`](THREAT_MODEL.md), [`SECURITY_DEBT.md`](SECURITY_DEB
 
 ## Roadmap
 
-- **v2.0 — current.** Workshop access, first run, password change, stations and watch pairing, private image storage, merge on conflict.
-- **v2.1 — next.** Branch protection, live watch status, optional per-operator accounts.
+- **v2.1 — current.** Pair a watch by QR (watch app 1.4 waits for the pairing window, phone camera opens ADD A WATCH, 6-digit check), hold search keeps its text for ticking a family in a row.
+- **v2.0.** Workshop access, first run, password change, stations and watch pairing, private image storage, merge on conflict.
+- **v2.2 — next.** Live watch status, optional per-operator accounts.
 
 Full list: [`docs/ROADMAP.md`](docs/ROADMAP.md) · changes: [`CHANGELOG.md`](CHANGELOG.md) · story: [`docs/RELEASE_NOTES.md`](docs/RELEASE_NOTES.md).
 

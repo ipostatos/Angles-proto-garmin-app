@@ -33,7 +33,7 @@ function okFetch(body) {
  * driven independently. `sessionUser` controls who /api/session reports;
  * `loginOk` controls whether /api/login succeeds (else 401).
  */
-function makeApiRouter({ sessionUser = null, latestChange = null, loginOk = true, saveOk = true, saveStatus = 200, saveBody = null, historyRows = [] } = {}) {
+function makeApiRouter({ stateBody = sampleBody, sessionUser = null, latestChange = null, loginOk = true, saveOk = true, saveStatus = 200, saveBody = null, historyRows = [] } = {}) {
     return vi.fn((url, init = {}) => {
         const method = init.method || 'GET';
         const json = (body, ok = true, status = 200) =>
@@ -45,7 +45,7 @@ function makeApiRouter({ sessionUser = null, latestChange = null, loginOk = true
             return json({ username });
         }
         if (url === '/api/logout') return json({ ok: true });
-        if (url === '/api/state' && method === 'GET') return json(sampleBody);
+        if (url === '/api/state' && method === 'GET') return json(stateBody);
         if (url === '/api/state' && method === 'PUT') {
             if (!saveOk) {
                 return json(saveBody || { error: 'stale_revision', currentRevision: 3 }, false, saveStatus);
@@ -54,6 +54,7 @@ function makeApiRouter({ sessionUser = null, latestChange = null, loginOk = true
             return json(saveBody || { data: parsed.data, revision: 3, changes: 1 });
         }
         if (String(url).startsWith('/api/history') && method === 'GET') return json({ rows: historyRows });
+        if (url === '/api/watch?a=stations') return json({ stations: [{ id: 3, name: 'Saw 1' }] });
         return Promise.reject(new Error(`unexpected fetch: ${method} ${url}`));
     });
 }
@@ -69,6 +70,44 @@ afterEach(() => {
     lsStore.clear();
     vi.restoreAllMocks();
     window.location.hash = '';
+});
+
+describe('hold search', () => {
+    const family = {
+        data: {
+            version: 2,
+            holds: [
+                { id: 'h1', name: 'Parapetto 60' }, { id: 'h2', name: 'Parapetto 70' },
+                { id: 'h3', name: 'Parapetto 80' }, { id: 'h4', name: 'Austin' },
+            ],
+            angles: [],
+        },
+        revision: 2,
+    };
+
+    it('keeps the search after ticking a hold, so a family can be ticked in a row', async () => {
+        globalThis.fetch = makeApiRouter({ stateBody: family });
+        render(<App />);
+        const search = await screen.findByPlaceholderText('Search...');
+        fireEvent.change(search, { target: { value: 'Parap' } });
+        expect(screen.queryByText('Austin')).toBeNull();
+        fireEvent.click(screen.getByText('Parapetto 60'));
+        expect(search.value).toBe('Parap');
+        fireEvent.click(screen.getByText('Parapetto 70'));
+        expect(search.value).toBe('Parap');
+        expect(screen.queryByText('Austin')).toBeNull();
+    });
+
+    it('the clear button empties the search and shows every hold', async () => {
+        globalThis.fetch = makeApiRouter({ stateBody: family });
+        render(<App />);
+        const search = await screen.findByPlaceholderText('Search...');
+        expect(screen.queryByRole('button', { name: 'Clear search' })).toBeNull();
+        fireEvent.change(search, { target: { value: 'Parap' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
+        expect(search.value).toBe('');
+        expect(screen.getByText('Austin')).toBeTruthy();
+    });
 });
 
 describe('App initial catalog load (Phase 2B read integration)', () => {
@@ -157,6 +196,34 @@ describe('App auth/session integration (Phase 2C)', () => {
         flushHash();
         await waitFor(() => expect(screen.getByText('EXPORT')).toBeTruthy());
         expect(screen.getByRole('button', { name: 'Sign out' })).toBeTruthy();
+    });
+
+    it('a scanned watch QR without a session asks to sign in, then opens ADD A WATCH', async () => {
+        sessionStorage.setItem('angles_pending_claim', 'AbCdEfGhIjKlMnOpQrSt_-');
+        window.location.hash = '#/pair';
+        globalThis.fetch = makeApiRouter({ sessionUser: null, loginOk: true });
+        render(<App />);
+        await waitFor(() => expect(screen.getByPlaceholderText('Username')).toBeTruthy());
+        expect(window.location.hash).toBe('#/pair');
+        fireEvent.change(screen.getByPlaceholderText('Username'), { target: { value: 'Tomek' } });
+        fireEvent.change(screen.getByPlaceholderText('Password'), { target: { value: 'Tomek' } });
+        await act(async () => {
+            fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+        });
+        flushHash();
+        await waitFor(() => expect(screen.getByText('ADD A WATCH')).toBeTruthy());
+        expect(window.location.hash).toBe('#/pair');
+        sessionStorage.clear();
+    });
+
+    it('an admin with a session opens ADD A WATCH straight from the QR', async () => {
+        sessionStorage.setItem('angles_pending_claim', 'AbCdEfGhIjKlMnOpQrSt_-');
+        window.location.hash = '#/pair';
+        globalThis.fetch = makeApiRouter({ sessionUser: 'Tomek' });
+        render(<App />);
+        await waitFor(() => expect(screen.getByText('ADD A WATCH')).toBeTruthy());
+        expect(await screen.findByLabelText('Station')).toBeTruthy();
+        sessionStorage.clear();
     });
 
     it('shows an error and stays locked on invalid credentials', async () => {

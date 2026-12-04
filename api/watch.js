@@ -3,8 +3,10 @@
 // Watch (header `Authorization: Bearer <token>`, token issued by ?a=pair):
 //   GET  /api/watch            → 200 { r, h, s, t, n }  catalog + its station's selection
 //                                401 { e: 'unpaired' } | 403 { e: 'pending', c: code }
-//   POST /api/watch?a=pair     → { c: code, k: token } six digits for the admin (15 min) and
-//                                the watch's new token; with a waiting token: { c } only
+//   POST /api/watch?a=pair     → { c: code, q: claim, k: token } six digits for the admin
+//                                (15 min), the one-time claim the watch shows as a QR
+//                                (https://avacut.vercel.app/#/pair/<claim>) and the watch's
+//                                new token; with a waiting token: { c, q } only
 //
 // Web (admin session or workshop-code device):
 //   GET  /api/watch?a=stations → { stations: [{ id, name, sentAt, count, watches? }] } (watches: admin only)
@@ -14,6 +16,10 @@
 //   POST /api/watch?a=station  { name } create · { id, delete: true } delete
 //   POST /api/watch?a=open     opens pairing for 10 minutes (watches can ask for codes only then)
 //   POST /api/watch?a=approve  { code, station, label } pair the watch that shows `code`
+//   POST /api/watch?a=claiminfo { claim } → { code }: the 6 digits that watch shows, so the
+//                                admin can check the link belongs to the watch in hand
+//   POST /api/watch?a=claim    { claim, station | newStation, label } pair the watch whose
+//                                QR was scanned (newStation creates the station too)
 //   POST /api/watch?a=move     { watch, station } move a watch · { watch, station: null } unpair
 //
 // Response field names stay short: Connect IQ responses must stay small.
@@ -73,6 +79,19 @@ export function watchTokenHash(req) {
 export function newWatchToken() {
     return crypto.randomBytes(24).toString('base64url'); // 32 characters
 }
+
+/** One-time pairing claim shown as a QR: 16 random bytes, 22 base64url characters. */
+export function newClaim() {
+    return crypto.randomBytes(16).toString('base64url');
+}
+
+/** Only the hash of a claim is stored. */
+export function claimHash(claim) {
+    return crypto.createHash('sha256').update(claim).digest('hex');
+}
+
+const CLAIM_RE = /^[A-Za-z0-9_-]{22}$/;
+const NO_CLAIM = { error: 'no_claim', message: 'This QR code is no longer valid. Press START on the watch and scan again.' };
 
 export function newPairCode() {
     return String(crypto.randomInt(0, 1_000_000)).padStart(6, '0');
@@ -136,9 +155,10 @@ async function watchPair(req, res, d) {
     }
     for (let attempt = 0; attempt < 5; attempt++) {
         const code = newPairCode();
+        const claim = newClaim();
         try {
-            const { alreadyPaired } = await d.stations.startPairing(tokenHash, code, d.now + PAIR_TTL_MS, MAX_PENDING_PAIRS);
-            res.status(200).json(alreadyPaired ? { ok: true } : { c: code, ...(token ? { k: token } : {}) });
+            const { alreadyPaired } = await d.stations.startPairing(tokenHash, code, claimHash(claim), d.now + PAIR_TTL_MS, MAX_PENDING_PAIRS);
+            res.status(200).json(alreadyPaired ? { ok: true } : { c: code, q: claim, ...(token ? { k: token } : {}) });
             return;
         } catch (err) {
             if (err?.code !== '23505') throw err; // code already shown by another waiting watch: draw again
@@ -236,6 +256,71 @@ async function webAction(req, res, d, action) {
             return;
         }
         res.status(200).json({ ok: true });
+        return;
+    }
+    if (action === 'claiminfo') {
+        const claim = typeof body?.claim === 'string' && CLAIM_RE.test(body.claim) ? body.claim : null;
+        if (!claim) {
+            res.status(400).json({ error: 'invalid_body' });
+            return;
+        }
+        const key = rateLimitKey(getClientIp(req), `claim:${admin}`);
+        if (await isRateLimited(d.rate, key, d.now)) {
+            res.status(429).json({ error: 'too_many_attempts' });
+            return;
+        }
+        const code = await d.stations.claimCode(claimHash(claim));
+        if (!code) {
+            await recordFailure(d.rate, key, d.now);
+            res.status(404).json(NO_CLAIM);
+            return;
+        }
+        res.status(200).json({ code });
+        return;
+    }
+    if (action === 'claim') {
+        const claim = typeof body?.claim === 'string' && CLAIM_RE.test(body.claim) ? body.claim : null;
+        const hasStation = body?.station != null;
+        const hasNew = body?.newStation != null;
+        const station = hasStation ? asId(body.station) : null;
+        const newName = hasNew ? cleanName(body.newStation) : '';
+        if (!claim || hasStation === hasNew || (hasStation && !station) || (hasNew && !newName)) {
+            res.status(400).json({ error: 'invalid_body', message: 'Pick a station or name a new one.' });
+            return;
+        }
+        // A claim is 128 bits, but wrong ones are still throttled like logins.
+        const key = rateLimitKey(getClientIp(req), `claim:${admin}`);
+        if (await isRateLimited(d.rate, key, d.now)) {
+            res.status(429).json({ error: 'too_many_attempts' });
+            return;
+        }
+        const hash = claimHash(claim);
+        // Checked first, so a dead QR never leaves an empty new station behind.
+        if (!(await d.stations.claimCode(hash))) {
+            await recordFailure(d.rate, key, d.now);
+            res.status(404).json(NO_CLAIM);
+            return;
+        }
+        let target;
+        if (hasNew) {
+            target = await d.stations.createStation(newName);
+            if (!target) {
+                res.status(409).json({ error: 'exists', message: 'A station with this name already exists.' });
+                return;
+            }
+        } else {
+            target = (await d.stations.listStations()).find((s) => s.id === station) ?? null;
+            if (!target) {
+                res.status(404).json({ error: 'no_station', message: 'This station no longer exists.' });
+                return;
+            }
+        }
+        const ok = await d.stations.approveClaim(hash, target.id, cleanName(body?.label) || null);
+        if (!ok) {
+            res.status(404).json(NO_CLAIM);
+            return;
+        }
+        res.status(200).json({ ok: true, station: { id: target.id, name: target.name } });
         return;
     }
     if (action === 'move') {
