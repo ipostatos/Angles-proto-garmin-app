@@ -24,8 +24,12 @@ function randomJob(next: () => number): CutRow[] {
     return Array.from({ length: n }, (_, i) => ({
         id: `r${i}`,
         hold: holds[Math.floor(next() * holds.length)]!,
-        value: values[Math.floor(next() * values.length)]!,
-        saw: (next() < 0.6 ? 'main' : 'stefan') as Saw,
+        // Legacy sorted the stored value; it matches the folded saw setting while
+        // MAIN stays at or under 45 and STEFAN edges at or over 45 (tilt <= 45).
+        ...((saw: Saw) => {
+            const value = values[Math.floor(next() * values.length)]!;
+            return { saw, value: saw === 'main' ? Math.min(value, 45) : Math.max(value, 45) };
+        })((next() < 0.6 ? 'main' : 'stefan') as Saw),
     }));
 }
 
@@ -105,10 +109,13 @@ describe('core: invariants', () => {
     });
 });
 
-describe('core: saw setting (workshop decision 2026-12-03)', () => {
+describe('core: saw setting (2026-12-03, fold above 45 since 2026-12-05)', () => {
     const cases: [Saw, number, number, string][] = [
         ['main', 30, 30, '30°'],
         ['main', 12.5, 12.5, '12.5°'],
+        ['main', 62, 28, '28°'],
+        ['stefan', 27.5, 27.5, '27.5°'],
+        ['stefan', 30, 30, '30°'],
         ['stefan', 62, 28, '28°'],
         ['stefan', 48.5, 41.5, '41.5°'],
         ['stefan', 62.3, 90 - 62.3, '27.7°'],
@@ -122,16 +129,23 @@ describe('core: saw setting (workshop decision 2026-12-03)', () => {
         });
     }
 
-    it('MAIN shows the stored value unchanged for every value', () => {
-        for (let v = 0; v <= 90; v += 0.1) expect(formatSetting({ saw: 'main', value: v })).toBe(formatAngle(v));
+    it('MAIN up to 45 shows the stored value unchanged', () => {
+        for (let v = 0; v <= 45; v += 0.1) expect(formatSetting({ saw: 'main', value: v })).toBe(formatAngle(v));
     });
 
-    it('a STEFAN edge under 45 gives a tilt the saw cannot reach, and it is not hidden', () => {
-        expect(sawSetting({ saw: 'stefan', value: 30 })).toBe(60);
+    it('no setting is ever above 45, on either saw', () => {
+        for (const saw of ['main', 'stefan'] as Saw[]) {
+            for (let v = 0; v <= 90; v += 0.1) expect(isWithinSawRange(sawSetting({ saw, value: v }))).toBe(true);
+        }
         expect(isWithinSawRange(60)).toBe(false);
         expect(isWithinSawRange(45)).toBe(true);
         expect(isWithinSawRange(0)).toBe(true);
         expect(isWithinSawRange(Number.NaN)).toBe(false);
+    });
+
+    it('STEFAN edges under 45 (real catalog) are shown as is and sorted high to low', () => {
+        const job: CutRow[] = [27.5, 41.7, 21.4, 30.6].map((value, i) => ({ id: `s${i}`, hold: 'H', value, saw: 'stefan' }));
+        expect(sortCutRows(job, 'stefan', 'desc').map((r) => formatSetting(r))).toEqual(['41.7°', '30.6°', '27.5°', '21.4°']);
     });
 
     it('STEFAN high-to-low by tilt = low-to-high by edge', () => {

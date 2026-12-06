@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import toast from "react-hot-toast";
 import { changePassword, setWorkshopCode } from "../../storage/account.js";
 import { theme } from "../../styles/theme.js";
+import { AiSettings } from "./AiSettings.jsx";
 
 const MIN_PASSWORD = 10;
 const MIN_CODE = 8;
@@ -82,6 +83,8 @@ export function AdminSettings({ styles, children }) {
                     {busy === "pw" ? "SAVING…" : "CHANGE PASSWORD"}
                 </button>
             </Section>
+
+            <AiSettings styles={styles} inputStyle={inputStyle} Section={Section} />
 
             {children}
             </div>

@@ -3,6 +3,33 @@
 All notable changes to this project are documented here. This project loosely
 follows [Semantic Versioning](https://semver.org/).
 
+## v2.2 — drawings
+
+### Added
+- **Interactive edge map.** Tap an angle in the cutting table and the hold's
+  drawing highlights the edges to cut with it (CAD look, ISO 3098 lettering via
+  osifont, edge numbers when one angle is cut on several edges, Focus steps
+  through edge groups, Sheet / Map toggle, print and zoom in its header).
+- **Draw a drawing in the admin.** "Draw drawing" opens an editor: draw the
+  parts, put the hold's angles on edges; the site builds the framed sheet
+  (cover picture) and the interactive map from it.
+- **New hold flow.** After "+" the admin enters the hold's MAIN / STEFAN angles,
+  then picks how to make its drawing: upload a picture, draw it, or start from a
+  photo of a paper sketch.
+- **Draft from a photo (optional).** SETTINGS → AI DRAFTS: the admin stores an
+  Anthropic API key (encrypted on the server, only the last 4 characters are
+  shown, password needed to change it, on/off switch). A photo of a paper
+  sketch becomes a draft in the editor; the model is fixed to Claude Haiku 5.5.
+- Pinch, drag and double-tap zoom in the image viewer; hold covers up to
+  2000 px and under 1.5 MB.
+
+### Changed
+- A saw setting is never shown above 45°: anything above folds to 90 − angle
+  on both saws, in tables, print and on the watch.
+- Printing a drawing prints what the viewer shows; on iPhone and iPad it opens
+  the share sheet with a PNG (then Print).
+- On phones the fixed admin footer no longer hides the bottom of the tabs.
+
 ## v2.1 — pair a watch by QR
 
 ### Added
