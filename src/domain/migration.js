@@ -1,6 +1,8 @@
 // Migration and sanitization logic extracted from App.jsx
 
 import { cryptoRandomId } from '../utils/id.js';
+import { validEdgeDrawing } from './edgeDrawing.js';
+import { storedSpec, validSheetSpec } from './sheet/editorModel.js';
 
 function normalizeHoldName(s) {
     return String(s || '').trim().replace(/\s+/g, ' ');
@@ -124,6 +126,9 @@ function sanitizeV2(data) {
                 id: h.id,
                 name: normalizeHoldName(h.name),
                 ...(isSafeImageSrc(h.coverImage) ? { coverImage: h.coverImage } : {}),
+                ...(validEdgeDrawing(h.edgeDrawing) ? { edgeDrawing: h.edgeDrawing } : {}),
+                // the editable source of a drawing made in the admin sheet editor
+                ...(validSheetSpec(h.sheetSpec) ? { sheetSpec: storedSpec(h.sheetSpec) } : {}),
             }))
         : [];
 

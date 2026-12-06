@@ -43,13 +43,14 @@ const MAX_NAME = 40;
 
 /**
  * Saw setting the operator dials in: MAIN = stored edge angle, STEFAN =
- * 90 - edge (panel upright). Mirror of sawSetting in src/core/setting.ts;
+ * 90 - edge (panel upright); a tilt above 45 is folded to 90 - tilt. Mirror of sawSetting in src/core/setting.ts;
  * kept as plain JS here so the serverless function does not depend on a
  * TypeScript build. api/watch.test.js checks both give the same numbers.
  */
 export function watchSetting(saw, value) {
     const v = Number(value);
-    return saw === 'stefan' ? 90 - v : v;
+    const tilt = saw === 'stefan' ? 90 - v : v;
+    return tilt > 45 ? 90 - tilt : tilt;
 }
 
 /**

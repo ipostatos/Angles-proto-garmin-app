@@ -10,14 +10,15 @@ import type { CutRow, Degrees } from './types';
  * Confirmed by the workshop on 2026-12-03: operators see only the tilt.
  *
  * No rounding: 90 - 62.3 is used as computed; formatAngle rounds for display.
- * A result above SAW_MAX_TILT means the catalog value cannot be cut on that
- * set-up; it is shown as is (an impossible number) rather than corrected.
+ * Owner decision 2026-12-05: the operator never sees a tilt above 45°. A result
+ * above SAW_MAX_TILT is folded to its complement (62.5 -> 27.5) on both saws.
  */
 export const SAW_MAX_TILT: Degrees = 45;
 
 export function sawSetting(row: Pick<CutRow, 'saw' | 'value'>): Degrees {
     const v = Number(row.value);
-    return row.saw === 'stefan' ? 90 - v : v;
+    const tilt = row.saw === 'stefan' ? 90 - v : v;
+    return tilt > SAW_MAX_TILT ? 90 - tilt : tilt;
 }
 
 export function isWithinSawRange(setting: Degrees): boolean {

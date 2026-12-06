@@ -16,6 +16,8 @@ import { PasswordInput } from './components/PasswordInput.jsx';
 import { PrintModeSelect } from './components/PrintModeSelect.jsx';
 import { AngleTableCard } from './features/operator/AngleTableCard.jsx';
 import { DrawingViewerCard } from './features/operator/DrawingViewerCard.jsx';
+import { edgePicture } from './features/operator/edgePicture.js';
+import { countEdgesForRow, findLabelModeForRow } from './domain/edgeDrawing.js';
 import { PrintTableSection, PRINT_MAX_COLUMNS_ALL, PRINT_MAX_COLUMNS_SINGLE } from './components/PrintSheet.jsx';
 import { WorkModeOverlay } from './components/WorkModeOverlay.jsx';
 import { DEFAULT_SORT, sortCutRows } from './core/index.ts';
@@ -23,6 +25,8 @@ import { AccessGate } from './features/access/AccessGate.jsx';
 import { OnboardingModal } from './features/access/OnboardingModal.jsx';
 import { AdminPage, formatLastModified } from './components/AdminPage.jsx';
 import { theme, getStyles } from './styles/theme.js';
+import { ZoomableImage } from './components/ZoomableImage.jsx';
+import { drawingFile, shareForPrint } from './features/operator/sharePrint.js';
 
 /**
  * PROTOTYPE (no backend)
@@ -334,6 +338,8 @@ export default function App() {
                     hold: h?.name ?? '',
                     holdName: h?.name ?? '',
                     holdCoverImage: h?.coverImage,
+                    edgeMode: findLabelModeForRow(h?.edgeDrawing, a),
+                    edgeCount: countEdgesForRow(h?.edgeDrawing, a),
                 };
             });
 
@@ -354,7 +360,34 @@ export default function App() {
         );
     }, [selectedAngles, activeAngleId]);
 
+    const drawingHold = activeRow
+        ? findHoldById(data.holds, activeRow.holdId)
+        : (selectedHolds.size === 1 ? findHoldById(data.holds, [...selectedHolds][0]) : null);
+
+    const drawingHoldRows = useMemo(() => {
+        if (!drawingHold) return [];
+        return [
+            ...selectedAngles.main.filter(r => r.holdId === drawingHold.id),
+            ...selectedAngles.stefan.filter(r => r.holdId === drawingHold.id),
+        ];
+    }, [drawingHold, selectedAngles]);
+
+    const stepDrawingRow = useCallback((delta) => {
+        if (!drawingHoldRows.length) return;
+        const idx = activeRow ? drawingHoldRows.findIndex(r => r.id === activeRow.id) : -1;
+        const nextIdx = idx < 0
+            ? (delta > 0 ? 0 : drawingHoldRows.length - 1)
+            : (idx + delta + drawingHoldRows.length) % drawingHoldRows.length;
+        setActiveAngleId(drawingHoldRows[nextIdx].id);
+    }, [drawingHoldRows, activeRow]);
+
+    const picture = useMemo(() => {
+        if (!drawingHold?.edgeDrawing) return null;
+        return edgePicture(drawingHold.edgeDrawing, drawingHold.name, activeRow);
+    }, [drawingHold, activeRow]);
+
     const viewerSrc = useMemo(() => {
+        if (picture) return picture.src;
         // Row-driven: a tapped angle shows its own drawing, else its hold's cover.
         // We never guess an image for a multi-hold selection — that is left blank
         // with an explanatory placeholder (see viewerEmptyText).
@@ -368,20 +401,34 @@ export default function App() {
             return findHoldById(data.holds, holdId)?.coverImage || null;
         }
         return null;
-    }, [activeRow, selectedHolds, data.holds]);
+    }, [activeRow, selectedHolds, data.holds, picture]);
+
+    const viewerInteractive = useMemo(() => {
+        if (!drawingHold?.edgeDrawing) return null;
+        return {
+            sheet: drawingHold.edgeDrawing,
+            holdName: drawingHold.name,
+            activeRow,
+            holdRows: drawingHoldRows,
+            onSelectRow: setActiveAngleId,
+            onStepRow: stepDrawingRow,
+            coverImage: drawingHold.coverImage || null,
+        };
+    }, [drawingHold, activeRow, drawingHoldRows, stepDrawingRow]);
 
     // Placeholder shown only when viewerSrc is null. Three distinct cases:
     // a tapped row with no image, a multi-hold selection awaiting a tap, or
     // the plain single-hold/no-selection case.
     const viewerEmptyText = useMemo(() => {
         if (activeRow) {
+            if (drawingHold?.edgeDrawing) return 'No mapped edge for this angle.';
             return `No drawing or cover for ${activeRow.holdName || 'this hold'}.`;
         }
         if (selectedHolds.size > 1) {
             return "Multiple holds selected. Tap an angle row in MAIN/STEFAN to show the drawing or cover for that hold.";
         }
         return "no drawing uploaded";
-    }, [activeRow, selectedHolds]);
+    }, [activeRow, selectedHolds, drawingHold]);
 
     // P1: useCallback handlers
     const toggleHold = useCallback((name) => {
@@ -404,11 +451,19 @@ export default function App() {
     // Print just the current drawing. We flip the page into a print-only
     // single-image layout (body.printing-drawing) and call window.print()
     // *synchronously* inside the tap. The hidden <img.print-drawing-img> is
-    // already mounted with viewerSrc, so the print view paints immediately and
+    // already mounted with what the viewer shows (printSrc, a ready PNG), so the print view paints immediately and
     // there is no async img.onload — that async gap is what made iOS Safari
     // block this as an "automatic" print. afterprint / matchMedia restore the UI.
+    const [printSrc, setPrintSrc] = useState(null);
+    const printCleanupRef = useRef(null);
+    // iPhone path: the file for the share sheet is prepared ahead of the tap.
+    const printFileRef = useRef(null);
     const printDrawing = useCallback((src) => {
         if (!src) return;
+        const prepared = printFileRef.current;
+        if (prepared?.src === src && shareForPrint(prepared.file)) return;
+        // Leftover from a print whose afterprint never fired (iOS): start clean.
+        printCleanupRef.current?.();
         document.body.classList.add("printing-drawing");
         const mql = typeof window.matchMedia === "function" ? window.matchMedia("print") : null;
         let cleaned = false;
@@ -418,12 +473,26 @@ export default function App() {
             document.body.classList.remove("printing-drawing");
             window.removeEventListener("afterprint", cleanup);
             mql?.removeEventListener?.("change", onMqlChange);
+            printCleanupRef.current = null;
         };
+        printCleanupRef.current = cleanup;
         function onMqlChange(e) { if (!e.matches) cleanup(); }
         window.addEventListener("afterprint", cleanup);
         mql?.addEventListener?.("change", onMqlChange);
         window.print();
     }, []);
+
+    const printTarget = printSrc || viewerSrc;
+    const printName = drawingHold?.name || activeRow?.hold || 'drawing';
+    useEffect(() => {
+        printFileRef.current = null;
+        if (!printTarget) return undefined;
+        let alive = true;
+        drawingFile(printTarget, printName)
+            .then((file) => { if (alive) printFileRef.current = { src: printTarget, file }; })
+            .catch(() => {});
+        return () => { alive = false; };
+    }, [printTarget, printName]);
 
     const saveProgress = useCallback(() => {
         saveWorkProgress(selectedHolds, checkedAngles, printMode);
@@ -1342,7 +1411,9 @@ export default function App() {
                 {/* Viewer */}
                 <DrawingViewerCard
                     src={viewerSrc}
+                    interactive={viewerInteractive}
                     onPrint={printDrawing}
+                    onPrintSourceChange={setPrintSrc}
                     onZoom={setZoomedImage}
                     styles={styles}
                     theme={theme}
@@ -1373,7 +1444,7 @@ export default function App() {
             {/* Print-only single-drawing layout. Hidden by default; the per-drawing
                 print button flips body.printing-drawing to show only this image. */}
             <div className="print-drawing-wrap" aria-hidden="true">
-                {viewerSrc ? <img className="print-drawing-img" src={viewerSrc} alt="drawing" /> : null}
+                {(printSrc || viewerSrc) ? <img className="print-drawing-img" src={printSrc || viewerSrc} alt="drawing" /> : null}
             </div>
 
             {workMode && (
@@ -1431,12 +1502,7 @@ export default function App() {
                     style={styles.zoomOverlay}
                     onClick={() => setZoomedImage(null)}
                 >
-                    <img
-                        src={zoomedImage}
-                        alt="Zoomed"
-                        style={styles.zoomImage}
-                        onClick={(e) => e.stopPropagation()}
-                    />
+                    <ZoomableImage src={zoomedImage} alt="Zoomed" style={styles.zoomImage} />
                     <button
                         onClick={() => setZoomedImage(null)}
                         style={styles.zoomCloseBtn}

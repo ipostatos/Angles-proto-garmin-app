@@ -2,6 +2,12 @@ import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { AdminSettings } from '../features/admin/AdminSettings.jsx';
 import { AdminStations } from '../features/admin/AdminStations.jsx';
 import { AdminImages } from '../features/admin/AdminImages.jsx';
+import { EdgeDrawingInput } from '../features/admin/EdgeDrawingInput.jsx';
+import { AiPhotoButton } from '../features/admin/AiPhotoButton.jsx';
+import { NewHoldDrawing } from '../features/admin/NewHoldDrawing.jsx';
+import { getAiStatus } from '../storage/ai.js';
+// The drawing editor is admin-only and carries the sheet generator: load it on demand.
+const SheetEditor = React.lazy(() => import('../features/admin/SheetEditor.jsx').then(m => ({ default: m.SheetEditor })));
 import { MergeConflictDialog } from '../features/admin/MergeConflictDialog.jsx';
 import { mergeCatalogs } from '../domain/merge.js';
 import toast from 'react-hot-toast';
@@ -20,6 +26,7 @@ import { ConfirmDialog } from './ConfirmDialog.jsx';
 import { SearchIcon } from './icons.jsx';
 import { Card } from './Card.jsx';
 import { theme, getStyles } from '../styles/theme.js';
+import { ZoomableImage } from './ZoomableImage.jsx';
 
 const APP_VERSION = "2.0";
 
@@ -185,6 +192,9 @@ export function AdminPage({ data, setData, serverRevision, onCatalogSaved, initi
 
     const [selectedProduct, setSelectedProduct] = useState(null);
     const [newHoldName, setNewHoldName] = useState("");
+    const [sheetEditor, setSheetEditor] = useState(null); // { holdId, initialState? }
+    const [aiReady, setAiReady] = useState(false);
+    const [newHoldId, setNewHoldId] = useState(null); // "+" just created it: ask how to make the drawing
     const [editingHold, setEditingHold] = useState(null);
     const [editingHoldName, setEditingHoldName] = useState("");
     const [zoomedImage, setZoomedImage] = useState(null);
@@ -192,6 +202,13 @@ export function AdminPage({ data, setData, serverRevision, onCatalogSaved, initi
     const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
     const [saving, setSaving] = useState(false);
     const [adminView, setAdminView] = useState(initialView === "history" ? "history" : "catalog");
+    // "From photo (AI)" shows only with a working key and the switch on; re-read after SETTINGS
+    useEffect(() => {
+        if (adminView !== "catalog") return undefined;
+        let alive = true;
+        getAiStatus().then(s => { if (alive) setAiReady(Boolean(s?.configured && s?.enabled)); }).catch(() => { if (alive) setAiReady(false); });
+        return () => { alive = false; };
+    }, [adminView]);
     const [historyRows, setHistoryRows] = useState([]);
     const [historyStatus, setHistoryStatus] = useState("idle");
     // Mobile: history rows collapse to entity + change; tapping expands full detail.
@@ -215,6 +232,21 @@ export function AdminPage({ data, setData, serverRevision, onCatalogSaved, initi
     }, [holdsSafe, adminHoldSearch]);
 
     const fileInputRef = useRef(null);
+    // On phones the footer (tabs, SAVE, EXPORT…) is fixed to the bottom and its
+    // height changes with the text and the iPhone home bar, so the page keeps
+    // exactly that much room under the content instead of a guessed 220px.
+    const footerRef = useRef(null);
+    const pageRef = useRef(null);
+    useEffect(() => {
+        const footer = footerRef.current;
+        const pageEl = pageRef.current;
+        if (!footer || !pageEl || typeof ResizeObserver === "undefined") return undefined;
+        const apply = () => pageEl.style.setProperty("--admin-footer-h", `${Math.ceil(footer.getBoundingClientRect().height)}px`);
+        apply();
+        const ro = new ResizeObserver(apply);
+        ro.observe(footer);
+        return () => ro.disconnect();
+    }, []);
     const uploadTargetIdRef = useRef(null);
     const importDbInputRef = useRef(null);
     const holdCoverInputRef = useRef(null);
@@ -365,17 +397,22 @@ export function AdminPage({ data, setData, serverRevision, onCatalogSaved, initi
     const addHold = useCallback(() => {
         const name = normalizeHoldName(newHoldName);
         if (!name) return;
-        let newId;
+        const existing = holdsSafe.find((h) => h.name.toLowerCase() === name.toLowerCase());
+        if (existing) {
+            toast.error(`"${existing.name}" already exists.`);
+            setSelectedProduct(existing.id);
+            return;
+        }
+        const newId = generateHoldId();
         updateAdminData((prev) => {
             const prevHolds = Array.isArray(prev.holds) ? prev.holds : [];
             if (prevHolds.some((h) => h.name.toLowerCase() === name.toLowerCase())) return prev;
-            const newHold = { id: generateHoldId(), name };
-            newId = newHold.id;
-            return { ...prev, holds: getSortedHoldNames([...prevHolds, newHold]) };
+            return { ...prev, holds: getSortedHoldNames([...prevHolds, { id: newId, name }]) };
         });
         setNewHoldName("");
-        if (newId) setSelectedProduct(newId);
-    }, [newHoldName, updateAdminData]);
+        setSelectedProduct(newId);
+        setNewHoldId(newId);
+    }, [holdsSafe, newHoldName, updateAdminData]);
 
     const confirmRemoveHold = useCallback(async () => {
         const holdId = selectedProduct;
@@ -473,7 +510,8 @@ export function AdminPage({ data, setData, serverRevision, onCatalogSaved, initi
         uploadHoldIdRef.current = null;
         if (!file || !holdId) return;
 
-        compressImageFile(file, 900, 0.85)
+        // hold covers are often drawings people zoom into: keep them sharp
+        compressImageFile(file, 2000, 0.85, 1_500_000)
             .then(storeImage)
             .then((src) => {
                 updateAdminData((prev) => ({
@@ -488,6 +526,13 @@ export function AdminPage({ data, setData, serverRevision, onCatalogSaved, initi
                 toast.error("Could not process this image. Try another file.");
             });
     }, [updateAdminData]);
+
+    // "Upload a picture (manual)" from the new-hold window: the usual cover upload
+    const uploadCoverFromNewHold = useCallback(() => {
+        uploadHoldIdRef.current = newHoldId;
+        setNewHoldId(null);
+        holdCoverInputRef.current?.click();
+    }, [newHoldId]);
 
     const removeHoldCover = useCallback(async () => {
         if (!(await askConfirm("Remove hold cover image?"))) return;
@@ -587,7 +632,7 @@ export function AdminPage({ data, setData, serverRevision, onCatalogSaved, initi
     const selectedCover = selectedHoldObj?.coverImage ?? null;
 
     return (
-        <div style={styles.adminPage} className="admin-page-wrapper">
+        <div ref={pageRef} style={styles.adminPage} className="admin-page-wrapper">
             <style>{`
         @media (max-width: 1200px) {
           .admin-grid-container {
@@ -713,7 +758,7 @@ export function AdminPage({ data, setData, serverRevision, onCatalogSaved, initi
             line-height: 1.2 !important;
           }
           .admin-page-wrapper {
-            padding-bottom: calc(220px + max(16px, env(safe-area-inset-bottom, 0px))) !important;
+            padding-bottom: calc(var(--admin-footer-h, 340px) + 16px) !important;
           }
 
           /* History rows: collapse to entity + change, tap to expand full detail. */
@@ -861,7 +906,7 @@ export function AdminPage({ data, setData, serverRevision, onCatalogSaved, initi
                         <input ref={importDbInputRef} type="file" accept="application/json,.json" style={{ display: "none" }} onChange={handleImportDb} />
                         <input ref={holdCoverInputRef} type="file" accept="image/*" style={{ display: "none" }} onChange={handleHoldCoverUpload} />
 
-                        <div className="adminFooter" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                        <div ref={footerRef} className="adminFooter" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                             <div className="adminFooterDivider" style={{ borderTop: `1px solid ${theme.colors.borderLight}`, marginTop: 16, paddingTop: 16, display: "flex", gap: 8 }}>
                                 <button
                                     type="button"
@@ -1063,6 +1108,36 @@ export function AdminPage({ data, setData, serverRevision, onCatalogSaved, initi
                                     </div>
 
                                     <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 6 }}>
+                                        {selectedHoldObj && (
+                                            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+                                                <button
+                                                    type="button"
+                                                    style={styles.btnSmallGhost}
+                                                    onClick={() => setSheetEditor({ holdId: selectedProduct })}
+                                                >
+                                                    {selectedHoldObj.sheetSpec ? "Edit drawing" : "Draw drawing"}
+                                                </button>
+                                                <AiPhotoButton
+                                                    hold={selectedHoldObj}
+                                                    rows={anglesByHold.get(selectedProduct) || []}
+                                                    styles={styles}
+                                                    ready={aiReady}
+                                                    onDraft={(initialState) => setSheetEditor({ holdId: selectedProduct, initialState })}
+                                                />
+                                            </div>
+                                        )}
+                                        {selectedHoldObj && (
+                                            <EdgeDrawingInput
+                                                hold={selectedHoldObj}
+                                                rows={anglesByHold.get(selectedProduct) || []}
+                                                styles={styles}
+                                                onZoom={setZoomedImage}
+                                                onChange={(id, edgeDrawing) => updateAdminData(prev => ({
+                                                    ...prev,
+                                                    holds: prev.holds.map(h => h.id === id ? { ...h, edgeDrawing } : h),
+                                                }))}
+                                            />
+                                        )}
                                         <div style={{ fontSize: 11, color: theme.colors.textTertiary }}>Hold cover</div>
 
                                         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
@@ -1199,10 +1274,55 @@ export function AdminPage({ data, setData, serverRevision, onCatalogSaved, initi
                 )}
             </div>
 
+            {newHoldId && (() => {
+                const hold = holdsSafe.find(h => h.id === newHoldId);
+                if (!hold) return null;
+                return (
+                    <NewHoldDrawing
+                        hold={hold}
+                        rows={anglesByHold.get(hold.id) || []}
+                        styles={styles}
+                        aiReady={aiReady}
+                        onAddAngle={(value, saw) => updateAdminData(prev => ({
+                            ...prev,
+                            angles: [...(prev.angles || []), { id: cryptoRandomId(), holdId: hold.id, value, saw }],
+                        }))}
+                        onRemoveAngle={(id) => updateAdminData(prev => ({ ...prev, angles: (prev.angles || []).filter(a => a.id !== id) }))}
+                        onUpload={uploadCoverFromNewHold}
+                        onDraw={() => { setNewHoldId(null); setSheetEditor({ holdId: hold.id }); }}
+                        onAiDraft={(initialState) => { setNewHoldId(null); setSheetEditor({ holdId: hold.id, initialState }); }}
+                        onClose={() => setNewHoldId(null)}
+                    />
+                );
+            })()}
+            {sheetEditor && (() => {
+                const hold = holdsSafe.find(h => h.id === sheetEditor.holdId);
+                if (!hold) return null;
+                return (
+                    <React.Suspense fallback={null}>
+                        <SheetEditor
+                            hold={hold}
+                            rows={anglesByHold.get(hold.id) || []}
+                            styles={styles}
+                            initialState={sheetEditor.initialState || null}
+                            notice={sheetEditor.initialState ? "AI draft: check every part and every angle before using it." : ""}
+                            onClose={() => setSheetEditor(null)}
+                            onSave={({ coverImage, edgeDrawing, sheetSpec }) => {
+                                updateAdminData(prev => ({
+                                    ...prev,
+                                    holds: prev.holds.map(h => h.id === hold.id ? { ...h, coverImage, edgeDrawing, sheetSpec } : h),
+                                }));
+                                setSheetEditor(null);
+                                toast.success("Drawing ready. Save the catalog to publish it.");
+                            }}
+                        />
+                    </React.Suspense>
+                );
+            })()}
             {zoomedImage && (
                 <div style={styles.zoomOverlay} onClick={() => setZoomedImage(null)}>
                     <button type="button" style={styles.zoomCloseBtn} onClick={(e) => { e.stopPropagation(); setZoomedImage(null); }}>×</button>
-                    <img src={zoomedImage} alt="Zoomed" style={styles.zoomImage} onClick={(e) => e.stopPropagation()} />
+                    <ZoomableImage src={zoomedImage} alt="Zoomed" style={styles.zoomImage} />
                 </div>
             )}
 

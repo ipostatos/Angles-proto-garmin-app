@@ -110,6 +110,74 @@ describe('hold search', () => {
     });
 });
 
+describe('interactive CAD edge blueprint', () => {
+    const edgeDrawing = {
+        version: 1,
+        parts: [
+            [0, 0, 100, 0, 100, 80, 0, 80],
+            [600, 0, 720, 0, 720, 160, 600, 160],
+        ],
+        edges: [
+            [0, 0, 100, 0],
+            [600, 80, 720, 80],
+            [600, 160, 720, 160],
+            [0, 80, 100, 80],
+        ],
+        labels: [
+            { mode: 'main', value: 22, at: [10, 20], targets: [[0, 30, 20, 30, 0]] },
+            { mode: 'reverse', value: 12.5, at: [10, 105], targets: [[3, 30, 105, 30, 80]] },
+            { mode: 'stefan', value: 22, at: [610, 40], targets: [[1, 615, 40, 635, 80], [2, 615, 40, 635, 160]] },
+        ],
+    };
+
+    const stateBody = {
+        revision: 1,
+        data: {
+            version: 2,
+            holds: [{ id: 'h1', name: 'Test hold', edgeDrawing }],
+            angles: [
+                { id: 'a_main', holdId: 'h1', saw: 'main', value: 22 },
+                { id: 'a_od', holdId: 'h1', saw: 'main', value: 12.5 },
+                { id: 'a_stefan', holdId: 'h1', saw: 'stefan', value: 22 },
+            ],
+        },
+    };
+
+    it('highlights edges bidirectionally, surfaces REVERSE (OD), steps angles, toggles Focus, and clears on deselect', async () => {
+        globalThis.fetch = makeApiRouter({ stateBody });
+        render(<App />);
+        const hold = await screen.findByText('Test hold');
+        fireEvent.click(hold);
+
+        // Reverse cut OD badge appears directly on the table row
+        expect(screen.getByText('OD')).toBeTruthy();
+
+        // Click STEFAN row -> highlights 2 edges; drawing 22°, setting 90-22 = 68 folded back to 22°
+        // MAIN has a 22° row too; the STEFAN table comes after the MAIN table
+        fireEvent.click(screen.getAllByRole('button', { name: /22°\s*Test hold/ }).at(-1));
+        const svgEl = screen.getByRole('img', { name: /^STEFAN 22°/ });
+        const fullBox = svgEl.getAttribute('viewBox');
+
+        // Focus mode zooms the viewBox onto the active cut's region
+        fireEvent.click(screen.getByRole('button', { name: 'Focus' }));
+        expect(svgEl.getAttribute('viewBox')).not.toBe(fullBox);
+        fireEvent.click(screen.getByRole('button', { name: 'Full' }));
+        expect(svgEl.getAttribute('viewBox')).toBe(fullBox);
+
+        // Bidirectional: click the reverse-cut edge directly on the CAD blueprint
+        fireEvent.click(screen.getByRole('button', { name: /Select MAIN 12\.5°/ }));
+        expect(screen.getByText('REVERSE (OD) · FLIP')).toBeTruthy();
+
+        // Next angle button cycles through the hold's angles
+        fireEvent.click(screen.getByRole('button', { name: 'Next angle' }));
+        expect(screen.getByRole('img', { name: /STEFAN 22°|MAIN 22°/ })).toBeTruthy();
+
+        // Deselect hold clears the interactive blueprint
+        fireEvent.click(hold);
+        expect(screen.queryByRole('img', { name: /Test hold|Drawing/ })).toBeNull();
+    });
+});
+
 describe('App initial catalog load (Phase 2B read integration)', () => {
     it('shows a loading state before data arrives', () => {
         globalThis.fetch = vi.fn(() => new Promise(() => {})); // never resolves
@@ -323,12 +391,15 @@ describe('App shared save integration (Phase 2D)', () => {
 
         fireEvent.change(screen.getByPlaceholderText('NEW'), { target: { value: 'Blade Y' } });
         fireEvent.click(screen.getByRole('button', { name: '+' }));
+        // the new-hold window asks how to make the drawing; decide later
+        fireEvent.click(await screen.findByRole('button', { name: 'Later' }));
         await act(async () => {
             fireEvent.click(screen.getByRole('button', { name: /save/i }));
         });
 
         await waitFor(() => expect(screen.getByRole('button', { name: /save \*/i })).toBeTruthy());
-        expect(screen.getByText('Blade Y')).toBeTruthy();
+        // in the hold list and, now selected, in the HOLD panel
+        expect(screen.getAllByText('Blade Y').length).toBeGreaterThan(0);
     });
 });
 

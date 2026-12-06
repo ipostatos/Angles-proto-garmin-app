@@ -162,11 +162,12 @@ beforeEach(() => {
 });
 
 describe('catalog for the watch', () => {
-    it('compacts the catalog without images, sorted by name; STEFAN as blade tilt (90 - edge)', () => {
-        // since 2026-12-03 the watch gets saw settings: STEFAN edge 32 -> 58, 15 -> 75
+    it('compacts the catalog without images, sorted by name; STEFAN as blade tilt, never above 45', () => {
+        // saw settings since 2026-12-03; since 2026-12-05 a tilt above 45 is folded:
+        // STEFAN edge 32 -> 90-32 = 58 -> 32, edge 15 -> 75 -> 15
         expect(toWatchCatalog(data)).toEqual([
-            ['Amon', [24.7, 39.8], [58]],
-            ['Base 15', [], [75]],
+            ['Amon', [24.7, 39.8], [32]],
+            ['Base 15', [], [15]],
         ]);
     });
 
